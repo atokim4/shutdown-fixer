@@ -26,6 +26,15 @@ describe("readCallSite", () => {
     expect(readCallSite(t, 3).values).toMatchObject({ model: "gpt-4o", voice: "onyx" });
   });
 
+  it("does not resolve another object's field by its last name", () => {
+    const t = ['class Engine:', '    def __init__(self, model: str = "gpt-5.6-sol"):', "        self.model = model", "", "def title(engine):", '    return titler.complete(model=engine.model, temperature=0.2, max_tokens=64)'].join("\n");
+    const site = readCallSite(t, 6);
+    expect(site.values).toEqual({ temperature: 0.2 });
+    expect(site.unresolved).toEqual(["model"]);
+    const own = readCallSite('MODEL = "gpt-4o"\nclass A:\n    model = "o3"\n    def go(self):\n        return c.create(model=self.model)', 5);
+    expect(own.values.model).toBe("o3");
+  });
+
   it("reports variables it cannot resolve", () => {
     const s = readCallSite(`create({ model: cfg.pick(), temperature: opts.t })`, 1);
     expect(s.unresolved).toEqual(expect.arrayContaining(["temperature"]));
@@ -33,6 +42,11 @@ describe("readCallSite", () => {
 
   it("skips None / null / undefined values", () => {
     expect(readCallSite(`create(model="x", language=None)`, 1).values).not.toHaveProperty("language");
+  });
+
+  it("lists explicit nulls, which are still sent, but not undefined, which JSON drops", () => {
+    expect(readCallSite(`complete(model=m, temperature=None, top_p=None)`, 1).nulls).toEqual(["temperature", "top_p"]);
+    expect(readCallSite(`create({ model: "x", temperature: undefined })`, 1).nulls).toEqual([]);
   });
 
   it("reads a quoted dict key", () => {

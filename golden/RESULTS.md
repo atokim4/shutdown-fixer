@@ -24,11 +24,11 @@ Primary findings caught: **4/9**. Inside the registry's scope: **4/7**. Proven b
 
 | Repo | Files | Findings | human match | breaks | stale | keep | wrong | harmful edits | unlabeled | fail-pass probes | seconds |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| openworker | 2504 | 2 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 15 |
-| openmaic | 4465 | 39 | 0 | 5 | 33 | 0 | 1 | 0 | 0 | 13 | 24 |
+| openworker | 2504 | 2 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 13 |
+| openmaic | 4465 | 39 | 0 | 5 | 33 | 0 | 1 | 0 | 0 | 13 | 28 |
 | deepeval | 3905 | 144 | 0 | 87 | 51 | 5 | 1 | 3 | 0 | 119 | 16 |
-| nanocoder | 2061 | 4 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 2 | 8 |
-| ragflow | 6728 | 257 | 4 | 3 | 246 | 0 | 4 | 0 | 0 | 200 | 39 |
+| nanocoder | 2061 | 4 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 2 | 9 |
+| ragflow | 6728 | 257 | 4 | 3 | 246 | 0 | 4 | 0 | 0 | 200 | 46 |
 | sheprd | 11189 | 57 | 12 | 3 | 41 | 0 | 1 | 0 | 0 | 34 | 32 |
 | **total** | | **503** | 17 | 98 | 375 | 6 | 7 | **3** | 0 | | |
 

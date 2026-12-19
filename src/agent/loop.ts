@@ -2,7 +2,9 @@
  * The agent loop: ask the model, run the tool calls it makes, feed results back, until it calls `finish`
  * or a budget runs out. Budgets are hard limits, checked before every model call.
  */
-import { callTool, toolSpecs, type ToolContext } from "./tools.ts";
+import { traceAgent, traceChat, traceTool } from "../telemetry/sentry.ts";
+import { ModelError } from "./client.ts";
+import { callTool, toolDescription, toolSpecs, type ToolContext } from "./tools.ts";
 import type { ChatModel, Message, Usage } from "./types.ts";
 
 export interface Budget {
@@ -23,13 +25,19 @@ export interface TraceEntry {
   result: string;
 }
 
-export type StopReason = "finished" | "max-steps" | "max-tool-calls" | "max-tokens" | "no-tool-call";
+export type StopReason = "finished" | "max-steps" | "max-tool-calls" | "max-tokens" | "no-tool-call" | "model-error";
 
 export interface AgentRun {
   stop: StopReason;
   steps: number;
   toolCalls: number;
+  /** Calls the tool layer refused or that failed (bad JSON, schema, unknown tool, tool error). */
+  brokenToolCalls: number;
+  /** Calls with the same name and arguments as an earlier call in this run. */
+  repeatedToolCalls: number;
   usage: Usage;
+  /** Set when stop is "model-error": "ModelError.<kind>: <message>". */
+  modelError?: string;
   trace: TraceEntry[];
   messages: Message[];
 }
@@ -55,6 +63,10 @@ export function taskPrompt(ctx: ToolContext): string {
 
 export async function runAgent(model: ChatModel, ctx: ToolContext, budget: Budget = DEFAULT_BUDGET): Promise<AgentRun> {
   const tools = toolSpecs();
+  return traceAgent({ model: model.name, provider: model.provider ?? "unknown", tools }, () => loop(model, ctx, budget, tools));
+}
+
+async function loop(model: ChatModel, ctx: ToolContext, budget: Budget, tools: ReturnType<typeof toolSpecs>): Promise<AgentRun> {
   const messages: Message[] = [
     { role: "system", content: SYSTEM_PROMPT },
     { role: "user", content: taskPrompt(ctx) },
@@ -62,15 +74,28 @@ export async function runAgent(model: ChatModel, ctx: ToolContext, budget: Budge
   const usage: Usage = { prompt_tokens: 0, completion_tokens: 0 };
   const trace: TraceEntry[] = [];
   let toolCalls = 0;
+  let brokenToolCalls = 0;
+  let repeatedToolCalls = 0;
+  const seen = new Set<string>();
+  const refused = new Set<string>();
   let nudged = false;
   let step = 0;
-  const done = (stop: StopReason): AgentRun => ({ stop, steps: step, toolCalls, usage, trace, messages });
+  const done = (stop: StopReason): AgentRun => ({ stop, steps: step, toolCalls, brokenToolCalls, repeatedToolCalls, usage, trace, messages });
 
   while (true) {
     if (step >= budget.maxSteps) return done("max-steps");
     if (usage.prompt_tokens + usage.completion_tokens >= budget.maxTokens) return done("max-tokens");
     step++;
-    const res = await model.complete({ messages, tools });
+    let res;
+    try {
+      res = await traceChat({ model: model.name, provider: model.provider ?? "unknown", step, messages, tools }, () => model.complete({ messages, tools }));
+    } catch (e) {
+      // A dead or slow model ends the run, not the work: the edits made so far still get re-proved and reported.
+      // (Seen in a trace: a 4B model timed out on its 11th request and the thrown error discarded a fix it had
+      // already proven fail-pass.)
+      if (!(e instanceof ModelError)) throw e;
+      return { ...done("model-error"), modelError: `ModelError.${e.kind}: ${e.message}` };
+    }
     if (res.usage) {
       usage.prompt_tokens += res.usage.prompt_tokens;
       usage.completion_tokens += res.usage.completion_tokens;
@@ -80,7 +105,13 @@ export async function runAgent(model: ChatModel, ctx: ToolContext, budget: Budge
     if (!calls.length) {
       if (nudged) return done("no-tool-call");
       nudged = true;
-      messages.push({ role: "user", content: "Use the tools. When you are done, call finish with the unresolved findings." });
+      messages.push({
+        role: "user",
+        content:
+          res.finishReason === "length"
+            ? "Your reply hit the output limit before any tool call. Do not restate the findings. Reply with one tool call only."
+            : "Use the tools. When you are done, call finish with the unresolved findings.",
+      });
       continue;
     }
     for (const call of calls) {
@@ -90,7 +121,20 @@ export async function runAgent(model: ChatModel, ctx: ToolContext, budget: Budge
         continue;
       }
       toolCalls++;
-      const out = await callTool(call.function.name, call.function.arguments, ctx);
+      const key = `${call.function.name}\u0000${call.function.arguments}`;
+      if (seen.has(key)) repeatedToolCalls++;
+      seen.add(key);
+      const desc = toolDescription(call.function.name);
+      const out = await traceTool(
+        { id: call.id, name: call.function.name, arguments: call.function.arguments, ...(desc ? { description: desc } : {}) },
+        () => callTool(call.function.name, call.function.arguments, ctx),
+      );
+      if (!out.ok) {
+        brokenToolCalls++;
+        // A refused call sent again unchanged gets the same refusal; say so, or small models loop on it.
+        if (refused.has(key)) out.content += "\nYou already sent this exact call and it was refused. Change the arguments or do something else.";
+        refused.add(key);
+      }
       trace.push({ step, tool: call.function.name, args: call.function.arguments.slice(0, 300), ok: out.ok, result: out.content.slice(0, 300) });
       messages.push({ role: "tool", tool_call_id: call.id, content: out.content });
     }

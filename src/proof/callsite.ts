@@ -18,6 +18,12 @@ export interface CallSite {
   values: Record<string, SiteValue>;
   /** Keys whose value was an identifier we could not resolve to a literal. */
   unresolved: string[];
+  /**
+   * Keys passed an explicit null (`None`, `null`, `nil`). They are left out of `values`, but they are still sent:
+   * the Python SDKs serialize None as JSON null, and only omitting the argument drops the key. `undefined` is not
+   * listed, since JSON.stringify drops it.
+   */
+  nulls: string[];
 }
 
 const KEYS = ["model", "temperature", "top_p", "top_k", "topP", "topK", "response_format", "responseFormat", "language", "languages", "voice", "timestamp_granularities", "grant_type"];
@@ -72,7 +78,12 @@ export function mapLine(before: string, after: string, line: number): { line: nu
 }
 
 function resolveIdentifier(text: string, name: string): string | undefined {
-  const last = name.split(".").pop()!;
+  // `engine.model` is a field of some other object: its value is not whatever `model = "..."` comes first in the
+  // file. (A traced probe in a 10k-line file read `model=engine.model` as an unrelated `model: str = "gpt-5.6-sol"`
+  // default, sent an OpenAI id to the Claude stub and got a false pass.) Only bare names and self/this/cls fields.
+  const parts = name.split(".");
+  if (parts.length > 2 || (parts.length === 2 && !/^(?:self|this|cls)$/.test(parts[0]!))) return undefined;
+  const last = parts.pop()!;
   const esc = last.replace(/[$]/g, "\\$");
   // `NAME = "x"`, `const NAME = "x"`, `name: str = "x"` (default), `NAME := "x"`, `"NAME": "x"` in a config map
   const re = new RegExp(String.raw`(?<![\w$.])${esc}\s*(?::\s*[\w\[\]| .]+)?\s*:?=(?!=)\s*(?:${STRING})`, "g");
@@ -106,6 +117,7 @@ export function readCallSite(text: string, line: number): CallSite {
   const body = text.slice(region.start, region.end);
   const values: Record<string, SiteValue> = {};
   const unresolved: string[] = [];
+  const nulls: string[] = [];
   const keyRe = new RegExp(String.raw`(?<![\w$.-])(["']?)(${KEYS.join("|")})\1\s*\]?\s*(?:=(?!=)|:(?!:))`, "g");
   // form fields: formData.set('language', x) / form.append("model", m) / data.add_field("model", m)
   const formRe = new RegExp(String.raw`\.(?:set|append|add_field|AddField|WriteField)\(\s*(["'])(${KEYS.join("|")})\1\s*,`, "g");
@@ -122,13 +134,17 @@ export function readCallSite(text: string, line: number): CallSite {
     else if (v[5] !== undefined) values[key] = /^t/i.test(v[5]);
     else if (v[6] !== undefined) values[key] = parseList(v[6]);
     else if (v[7] !== undefined) {
-      if (/^(?:None|null|undefined|nil)$/.test(v[7])) continue;
+      if (/^(?:None|null|nil)$/.test(v[7])) {
+        nulls.push(key);
+        continue;
+      }
+      if (v[7] === "undefined") continue;
       const lit = resolveIdentifier(text, v[7]);
       if (lit !== undefined) values[key] = lit;
       else unresolved.push(key);
     }
   }
-  return { line, start: region.start, end: region.end, values, unresolved };
+  return { line, start: region.start, end: region.end, values, unresolved, nulls };
 }
 
 /** The quoted literal that starts at (line, column) or, failing that, the first quoted token on the line. */

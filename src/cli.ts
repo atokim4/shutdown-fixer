@@ -7,6 +7,9 @@ import { startLlmStub } from "./stubs/server.ts";
 import { modelFromEnv } from "./agent/client.ts";
 import type { ChatModel } from "./agent/types.ts";
 import { fixRepo } from "./fix.ts";
+import { closeTelemetry, initTelemetry } from "./telemetry/sentry.ts";
+import { renderTree, spansOf, traceTotals, startSink, type Envelope } from "./telemetry/sink.ts";
+import { readFile } from "node:fs/promises";
 
 const HELP = `shutdown-fixer: find and fix calls to APIs that shut down in Jan-Feb 2027
 
@@ -17,6 +20,12 @@ Usage:
       Works on a temp copy; the repo itself is never written. Writes PATCH.diff, PR_BODY.md, REVIEW.md, proof.json.
       --model env reads SHUTDOWN_FIXER_BASE_URL (default Nebius Token Factory), SHUTDOWN_FIXER_API_KEY / NEBIUS_API_KEY
       and SHUTDOWN_FIXER_MODEL. --test takes a command split on spaces, run without a shell.
+      With SENTRY_DSN set, the run is sent to Sentry as an agent trace (invoke_agent > chat / execute_tool spans with
+      token usage). SHUTDOWN_FIXER_TRACE_CONTENT=0 keeps prompts and tool payloads out of the spans.
+  shutdown-fixer trace-sink [--port N] [--out traces.jsonl]
+      A local envelope sink: SENTRY_DSN=http://public@127.0.0.1:N/1 sends the traces here instead of sentry.io.
+  shutdown-fixer trace-view [--totals] <traces.jsonl>
+      Print the span tree of a captured run.
   shutdown-fixer rules [--json]
   shutdown-fixer stub [--port N] [--as-of YYYY-MM-DD]
 
@@ -101,6 +110,8 @@ export async function main(argv: string[]): Promise<number> {
       const model: ChatModel | undefined = kind === "env" ? modelFromEnv() : undefined;
       const maxSteps = values["max-steps"] ? Number(values["max-steps"]) : undefined;
       if (maxSteps !== undefined && !(Number.isInteger(maxSteps) && maxSteps > 0)) throw new Error("--max-steps must be a positive integer");
+      const traced = initTelemetry();
+      if (traced) console.error("tracing to Sentry (SENTRY_DSN is set)");
       const r = await fixRepo(resolve(positionals[0]!), {
         ...(model ? { model } : {}),
         testCommands,
@@ -111,7 +122,7 @@ export async function main(argv: string[]): Promise<number> {
         textOnly: values["text-only"] ?? false,
         ...(maxSteps ? { budget: { maxSteps, maxToolCalls: maxSteps * 6, maxTokens: 400_000 } } : {}),
         outDir: resolve(values.out),
-      });
+      }).finally(() => closeTelemetry());
       const proven = r.proofs.filter((p) => p.verdict === "fail-pass").length;
       const text = r.proofs.filter((p, i) => p.verdict === "text-only" && r.scan.findings[i]!.edit).length;
       const open = r.scan.findings.length - proven - text;
@@ -119,6 +130,24 @@ export async function main(argv: string[]): Promise<number> {
       if (r.testProof) console.log(`repo tests: ${r.testProof.verdict}`);
       console.log(`wrote ${resolve(values.out)}/{PATCH.diff,PR_BODY.md,REVIEW.md,proof.json}`);
       return open === 0 ? 0 : 1;
+    }
+    if (cmd === "trace-sink") {
+      const { values } = parseArgs({ args: rest, options: { port: { type: "string" }, out: { type: "string" } } });
+      const sink = await startSink({ port: Number(values.port ?? 0), ...(values.out ? { out: resolve(values.out) } : {}) });
+      console.log(`trace sink listening\n  SENTRY_DSN=${sink.dsn}${values.out ? `\n  writing ${resolve(values.out)}` : ""}`);
+      await new Promise<void>((done) => process.once("SIGINT", () => void sink.close().then(done)));
+      return 0;
+    }
+    if (cmd === "trace-view") {
+      const totals = rest.includes("--totals");
+      const files = rest.filter((a) => a !== "--totals");
+      if (files.length !== 1) {
+        console.error(HELP);
+        return 2;
+      }
+      const envs = (await readFile(resolve(files[0]!), "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l) as Envelope);
+      console.log(totals ? JSON.stringify(traceTotals(spansOf(envs))) : renderTree(spansOf(envs)));
+      return 0;
     }
     if (cmd === "rules") {
       const json = rest.includes("--json");

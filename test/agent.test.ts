@@ -51,7 +51,7 @@ const run = (name: string, args: unknown) => callTool(name, typeof args === "str
 describe("tool specs", () => {
   it("exposes the tools as JSON Schema without draft markers or safe-int noise", () => {
     const specs = toolSpecs();
-    expect(specs.map((s) => s.function.name)).toEqual(["list_findings", "read_file", "search", "apply_patch", "start_stub_server", "probe", "run_tests", "finish"]);
+    expect(specs.map((s) => s.function.name)).toEqual(["list_findings", "read_file", "search", "apply_patch", "edit_file", "start_stub_server", "probe", "run_tests", "finish"]);
     const text = JSON.stringify(specs);
     expect(text).not.toContain("$schema");
     expect(text).not.toContain("9007199254740991");
@@ -100,6 +100,9 @@ describe("list_findings / apply_patch", () => {
     const r = JSON.parse((await run("list_findings", {})).content);
     expect(r.total).toBe(ctx.findings.length);
     expect(r.findings[0]).toMatchObject({ index: 0, source: expect.stringMatching(/read 2026-12-19/) });
+    // every finding comes with what the untouched code gets from the post-shutdown stub
+    for (const f of r.findings) expect(f.original_after_shutdown).toMatch(/^(fails|passes|not probeable)/);
+    expect(r.findings.some((f: { original_after_shutdown: string }) => f.original_after_shutdown.startsWith("fails"))).toBe(true);
     expect(Object.keys(r.suggested_diffs).sort()).toEqual(["src/ask.py", "src/sum.ts"]);
     expect(r.next_offset).toBeNull();
   });
@@ -124,6 +127,59 @@ describe("list_findings / apply_patch", () => {
     expect([...ctx.touched]).toEqual(["src/ask.py"]);
     const again = await run("apply_patch", { diff: d });
     expect(again).toMatchObject({ ok: false, content: expect.stringMatching(/patch refused/) });
+  });
+
+  it("edits by exact text, picks the occurrence near a line and explains misses", async () => {
+    const twice = 'a = "gpt-4o"\nb = 1\na = "gpt-4o"\n';
+    await writeFile(join(ctx.dir, "two.py"), twice);
+    expect((await run("edit_file", { path: "two.py", old: 'a = "gpt-4o"', new: 'a = "gpt-6-luna"' })).content).toMatch(/appears 2 times.*lines 1, 3/);
+    const r = await run("edit_file", { path: "two.py", old: 'a = "gpt-4o"', new: 'a = "gpt-6-luna"', near_line: 3 });
+    expect(r).toMatchObject({ ok: true, content: expect.stringMatching(/^edited two.py at line 3\n--- a\/two.py/) });
+    expect(await readFile(join(ctx.dir, "two.py"), "utf8")).toBe('a = "gpt-4o"\nb = 1\na = "gpt-6-luna"\n');
+    expect(ctx.original.get("two.py")).toBe(twice);
+    expect([...ctx.touched]).toContain("two.py");
+    // read_file's "NN| " prefix pasted into old
+    const miss = await run("edit_file", { path: "src/ask.py", old: '5|     return client.chat.completions.create(model="gpt-4)', new: "x" });
+    expect(miss).toMatchObject({ ok: false, errorType: "tool_error", content: expect.stringMatching(/old text not found/) });
+    const prefixed = await run("edit_file", { path: "src/ask.py", old: "1| from openai import OpenAI", new: "x" });
+    expect(prefixed.content).toMatch(/Line 1 has "from openai import OpenAI".*without the "NN\| " prefix/);
+    expect((await run("edit_file", { path: "../escape.py", old: "a", new: "b" })).ok).toBe(false);
+  });
+
+  it("refuses to re-run an insertion that is already applied (the 4x repeat from a traced 4B run)", async () => {
+    const json = '{\n  "rows": [\n    {\n      "match": ["claude-opus-4-5*"],\n      "x": 1\n    }\n  ]\n}\n';
+    await writeFile(join(ctx.dir, "controls.json"), json);
+    const call = { path: "controls.json", old: '      "match": ["claude-opus-4-5*"],', new: '      "match": ["claude-opus-4-5*"],\n      "replacement": "claude-opus-5-5",', near_line: 4 };
+    expect((await run("edit_file", call)).ok).toBe(true);
+    const again = await run("edit_file", call);
+    expect(again).toMatchObject({ ok: false, content: expect.stringMatching(/already applied in controls.json \(line 4\).*insert the text twice/) });
+    expect((await readFile(join(ctx.dir, "controls.json"), "utf8")).match(/replacement/g)).toHaveLength(1);
+  });
+
+  it("refuses an edit that leaves a JSON file unparsable", async () => {
+    await writeFile(join(ctx.dir, "c2.json"), '{\n  "a": 1,\n  "b": 2\n}\n');
+    const r = await run("edit_file", { path: "c2.json", old: '"a": 1,', new: '"a": 1\n  "z": 3,' });
+    expect(r).toMatchObject({ ok: false, content: expect.stringMatching(/would no longer be valid JSON/) });
+    expect((await run("edit_file", { path: "c2.json", old: '"a": 1,', new: '"a": 1,\n  "z": 3,' })).ok).toBe(true);
+  });
+
+  it("refuses edits to a file whose findings all pass on the original code", async () => {
+    // the openworker shape: an Opus 4.5 glob in a controls table, which the post-shutdown API never sees as a model id
+    const text = '{\n  "rows": [\n    {\n      "match": ["claude-opus-4-5*"],\n      "thinking": "off"\n    }\n  ]\n}\n';
+    await writeFile(join(ctx.dir, "controls.json"), text);
+    ctx.original.set("controls.json", text);
+    const glob = scanFiles([{ path: "controls.json", text }]).findings;
+    expect(glob).toHaveLength(1);
+    const i = ctx.findings.push(...glob) - 1;
+    const listed = JSON.parse((await run("list_findings", {})).content).findings[i];
+    expect(listed.original_after_shutdown).toMatch(/^passes/);
+    const edit = await run("edit_file", { path: "controls.json", old: '"claude-opus-4-5*"', new: '"claude-opus-5-5*"' });
+    expect(edit).toMatchObject({ ok: false, content: expect.stringMatching(new RegExp(`edit refused: every finding in controls.json \\(finding ${i}\\) already passes`)) });
+    const patch = await run("apply_patch", { diff: "--- a/controls.json\n+++ b/controls.json\n@@ -4 +4 @@\n-      \"match\": [\"claude-opus-4-5*\"],\n+      \"match\": [\"claude-opus-5-5*\"],\n" });
+    expect(patch).toMatchObject({ ok: false, content: expect.stringMatching(/already passes/) });
+    expect(await readFile(join(ctx.dir, "controls.json"), "utf8")).toBe(text);
+    // a file with a finding that fails stays editable
+    expect((await run("edit_file", { path: "src/ask.py", old: 'model="gpt-4o"', new: 'model="gpt-6-luna"' })).ok).toBe(true);
   });
 
   it("records the original text of a file the agent creates", async () => {
@@ -178,8 +234,30 @@ describe("stubs, probe, tests, finish", () => {
   it("finish validates finding indexes", async () => {
     expect((await run("finish", { summary: "x", unresolved: [{ finding: 42, reason: "?" }] })).ok).toBe(false);
     expect(ctx.finished).toBeUndefined();
-    expect((await run("finish", { summary: "done", unresolved: [] })).ok).toBe(true);
-    expect(ctx.finished).toEqual({ summary: "done", unresolved: [] });
+    const all = ctx.findings.map((_, i) => ({ finding: i, reason: "not fixed" }));
+    expect((await run("finish", { summary: "done", unresolved: all })).ok).toBe(true);
+    expect(ctx.finished).toEqual({ summary: "done", unresolved: all });
+  });
+
+  it("finish refuses an all-clear when findings were neither proven nor listed", async () => {
+    const r = await run("finish", { summary: "No unresolved findings.", unresolved: [] });
+    expect(r).toMatchObject({ ok: false, errorType: "tool_error", content: expect.stringMatching(/finish refused: \d+ findings/) });
+    // the refusal hands over a ready unresolved list that finish then accepts
+    const ready = JSON.parse(r.content.trim().split("\n").at(-1)!);
+    expect(ready.map((u: { finding: number }) => u.finding)).toEqual(ctx.findings.map((_, i) => i));
+    expect(ctx.finished).toBeUndefined();
+    // a finding whose original request fails gets the fix path, not a ready-made excuse
+    const fails = ctx.findings.findIndex((f) => f.file === "src/sum.ts");
+    expect(JSON.parse((await run("probe", { finding: fails })).content).verdict).toBe("unpatched");
+    const r2 = await run("finish", { summary: "x", unresolved: [] });
+    expect(r2.content).toMatch(new RegExp(`finding ${fails}: the original request fails.*read_file \\{"path": "src/sum.ts".*edit_file`));
+    expect(r2.content).not.toMatch(new RegExp(`"finding":${fails},`));
+    // proving one finding and listing the rest is enough
+    const i = ctx.findings.findIndex((f) => f.file === "src/ask.py");
+    await run("apply_patch", { diff: suggestedDiff("src/ask.py", PY, ctx.findings) });
+    expect(JSON.parse((await run("probe", { finding: i })).content).verdict).toBe("fail-pass");
+    const rest = ctx.findings.map((_, j) => j).filter((j) => j !== i).map((j) => ({ finding: j, reason: "left for a human" }));
+    expect((await run("finish", { summary: "one fixed", unresolved: rest })).ok).toBe(true);
   });
 });
 
@@ -204,16 +282,18 @@ const calls = (...cs: [string, unknown][]): ChatResponse => ({
   usage: { prompt_tokens: 100, completion_tokens: 10 },
 });
 const text = (content: string): ChatResponse => ({ message: { role: "assistant", content } });
+/** Every finding listed as unresolved: the only honest finish when nothing was proven. */
+const allOpen = () => ctx.findings.map((_, i) => ({ finding: i, reason: "not fixed" }));
 
 describe("runAgent", () => {
   it("sends the system prompt and tools, and stops on finish", async () => {
-    const m = new Script([() => calls(["list_findings", {}]), () => calls(["finish", { summary: "ok", unresolved: [] }])]);
+    const m = new Script([() => calls(["list_findings", {}]), () => calls(["finish", { summary: "ok", unresolved: allOpen() }])]);
     const r = await runAgent(m, ctx);
     expect(r.stop).toBe("finished");
     expect(r.steps).toBe(2);
     expect(r.usage).toEqual({ prompt_tokens: 200, completion_tokens: 20 });
     expect(m.seen[0]!.messages[0]).toEqual({ role: "system", content: SYSTEM_PROMPT });
-    expect(m.seen[0]!.tools).toHaveLength(8);
+    expect(m.seen[0]!.tools).toHaveLength(9);
     // the tool result is answered with the same call id
     expect(m.seen[1]!.messages.at(-1)).toMatchObject({ role: "tool", tool_call_id: "t0" });
   });
@@ -226,10 +306,21 @@ describe("runAgent", () => {
   });
 
   it("feeds tool errors back instead of crashing", async () => {
-    const m = new Script([() => calls(["read_file", { path: "../../etc/passwd" }]), () => calls(["finish", { summary: "x", unresolved: [] }])]);
+    const m = new Script([() => calls(["read_file", { path: "../../etc/passwd" }]), () => calls(["finish", { summary: "x", unresolved: allOpen() }])]);
     const r = await runAgent(m, ctx);
     expect(r.trace[0]).toMatchObject({ tool: "read_file", ok: false });
+    expect(r.brokenToolCalls).toBe(1);
     expect(r.stop).toBe("finished");
+  });
+
+  it("says so when a refused call is sent again unchanged", async () => {
+    const bad = ["read_file", { path: "../../etc/passwd" }] as [string, unknown];
+    const m = new Script([() => calls(bad), () => calls(bad), () => calls(["finish", { summary: "x", unresolved: allOpen() }])]);
+    const r = await runAgent(m, ctx);
+    expect(r.brokenToolCalls).toBe(2);
+    expect(r.repeatedToolCalls).toBe(1);
+    expect(m.seen[1]!.messages.at(-1)!.content).not.toMatch(/already sent this exact call/);
+    expect(m.seen[2]!.messages.at(-1)!.content).toMatch(/already sent this exact call and it was refused/);
   });
 
   it("enforces the step budget", async () => {

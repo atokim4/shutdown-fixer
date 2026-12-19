@@ -9,7 +9,8 @@ shutdown-fixer scans a repo for those calls, patches the ones it can patch safel
 local server that answers the way the vendor API will answer after the date. A fix only counts when the original
 request fails there and the patched one passes. What it can't fix goes into a list for a person, with the reason.
 
-It writes four files: `PATCH.diff`, `PR_BODY.md`, `REVIEW.md` (every request it sent and both answers) and `proof.json`.
+It writes four files: `PATCH.diff` (only edits whose findings were proven; the rest are listed in REVIEW.md as left
+out), `PR_BODY.md`, `REVIEW.md` (every request it sent and both answers) and `proof.json`.
 
 ## Try it
 
@@ -18,7 +19,7 @@ Node 22.12 or newer.
 ```sh
 git clone https://github.com/atokim4/shutdown-fixer && cd shutdown-fixer
 npm ci            # also fetches the four engine repos at pinned commits (see below)
-npm run check     # typecheck + 417 tests
+npm run check     # typecheck + 446 tests
 
 node bin/shutdown-fixer.mjs scan path/to/repo
 node bin/shutdown-fixer.mjs fix path/to/repo --out /tmp/review --test "unit=npm test"
@@ -128,7 +129,7 @@ Other limits worth knowing:
   variable, a settings object or an error path, which the probe can't rebuild.
 - The SOAP `login()` fault body for Summer '27 is not published; the stub's body is a guess and the rule says so.
 - The agent loop runs against any OpenAI-compatible chat endpoint, but everything above was measured with the
-  deterministic fixer, which only applies the detectors' own edits. No numbers from a live model yet.
+  deterministic fixer, which only applies the detectors' own edits. Live-model runs are in the tracing section below.
 
 ## Running the agent with a model
 
@@ -136,13 +137,37 @@ Other limits worth knowing:
 export SHUTDOWN_FIXER_API_KEY=...        # or NEBIUS_API_KEY
 export SHUTDOWN_FIXER_MODEL=...          # any model with tool calling
 # SHUTDOWN_FIXER_BASE_URL defaults to Nebius Token Factory (https://api.tokenfactory.nebius.com/v1/)
+# SHUTDOWN_FIXER_TIMEOUT_S=300 for slow local models (default 120 s per request; timeouts are not retried)
 node bin/shutdown-fixer.mjs fix path/to/repo --out /tmp/review --model env --test "unit=npm test"
 ```
 
-The model gets eight tools, each checked by a zod schema before it runs: `list_findings`, `read_file`, `search`,
-`apply_patch` (unified diff, applied strictly, paths kept inside the copy), `start_stub_server`, `probe`, `run_tests`
-(only commands you passed with `--test`, by name) and `finish`. A step, tool-call and token budget stops it. Whatever
+The model gets nine tools, each checked by a zod schema before it runs: `list_findings`, `read_file`, `search`,
+`apply_patch` (unified diff, applied strictly, paths kept inside the copy), `edit_file` (exact search and replace, with
+`near_line` when the text appears more than once), `start_stub_server`, `probe`, `run_tests` (only commands you passed
+with `--test`, by name) and `finish`. A step, tool-call and token budget stops it. Whatever
 the model claims, the report is built from a fresh re-probe of every finding on a new stub.
+
+## Tracing with Sentry
+
+Set `SENTRY_DSN` and every `fix` run becomes one trace: `shutdown_fixer.fix` > `gen_ai.invoke_agent` > one
+`gen_ai.chat` span per model request (input, output and cached tokens, finish reason, messages) and one
+`gen_ai.execute_tool` span per tool call (arguments, result, error status with `error.type` when the call was
+refused). The spans are written by hand in `src/telemetry/sentry.ts` because the model client is plain fetch.
+`SHUTDOWN_FIXER_TRACE_CONTENT=0` keeps prompts and tool payloads out.
+
+No account needed to look at them locally:
+
+```sh
+node bin/shutdown-fixer.mjs trace-sink --port 9000 --out traces.jsonl &
+SENTRY_DSN=http://public@127.0.0.1:9000/1 node bin/shutdown-fixer.mjs fix path/to/repo --out /tmp/review --model env
+node bin/shutdown-fixer.mjs trace-view traces.jsonl            # span tree
+node bin/shutdown-fixer.mjs trace-view --totals traces.jsonl   # tokens, cache hits, broken and repeated tool calls
+```
+
+Running it against Qwen2.5-Coder-3B and Qwen3-4B on llama.cpp (CPU, 6 GiB) turned up 8 bugs in the agent and its
+tools: tool calls written as text, a timeout retried for 483 s, a probe that read another object's `model`, unified
+diffs a 4B model can't write, a timeout that discarded proven work, `temperature=None` passing the gate, an insertion
+applied four times, and edits to lines that needed none. Each fix has a test that fails without it.
 
 ## What's inside
 

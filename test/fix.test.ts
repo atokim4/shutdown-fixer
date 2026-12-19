@@ -2,6 +2,8 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile, lstat, cp } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ModelError } from "../src/agent/client.ts";
+import type { ChatModel, ChatResponse } from "../src/agent/types.ts";
 import { main } from "../src/cli.ts";
 import type { Disagreement } from "../src/detect/types.ts";
 import { fixRepo, type FixResult } from "../src/fix.ts";
@@ -200,5 +202,68 @@ describe("CLI fix", () => {
     } finally {
       console.error = err;
     }
+  });
+});
+
+describe("fixRepo when the model dies mid-run", () => {
+  /** Edits one line, then times out, as the traced Qwen3-4B run did on its 11th request. */
+  class EditsThenTimesOut implements ChatModel {
+    readonly name = "edits-then-times-out";
+    private n = 0;
+    async complete(): Promise<ChatResponse> {
+      const n = this.n++;
+      const call = (name: string, args: object): ChatResponse => ({
+        message: { role: "assistant", content: null, tool_calls: [{ id: `c${n}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] },
+        usage: { prompt_tokens: 100, completion_tokens: 10 },
+      });
+      if (n === 0) return call("list_findings", {});
+      if (n === 1) return call("edit_file", { path: "src/summarize.mjs", old: "      temperature: 0.3,\n", new: "" });
+      throw new ModelError("timed out after 120 s", undefined, "timeout");
+    }
+  }
+
+  it("keeps the edits made so far, re-proves them and writes the outputs", async () => {
+    const out = join(tmp, "out-timeout");
+    const r = await fixRepo(join(FIXTURES, "node-app"), { model: new EditsThenTimesOut(), today: "2026-12-19", outDir: out });
+    expect(r.agent.stop).toBe("model-error");
+    expect(r.agent.modelError).toMatch(/^ModelError\.timeout: timed out/);
+    expect(r.diff).toMatch(/^-\s+temperature: 0\.3,$/m);
+    const sampling = r.scan.findings.findIndex((f) => f.ruleId === "ANT-SAMPLING-400");
+    expect(r.proofs[sampling]!.verdict).toBe("fail-pass");
+    expect(JSON.parse(await readFile(join(out, "proof.json"), "utf8"))).toMatchObject({ stop: "model-error", modelError: expect.stringMatching(/timeout/) });
+  });
+});
+
+describe("fixRepo with an edit the re-proof rejects", () => {
+  /** Sets temperature to null and finishes, like the traced Qwen3-4B run that wrote `temperature=None`. */
+  class NullsTemperature implements ChatModel {
+    readonly name = "nulls-temperature";
+    private n = 0;
+    async complete(): Promise<ChatResponse> {
+      const n = this.n++;
+      const call = (name: string, args: object): ChatResponse => ({
+        message: { role: "assistant", content: null, tool_calls: [{ id: `c${n}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] },
+        usage: { prompt_tokens: 100, completion_tokens: 10 },
+      });
+      if (n === 0) return call("list_findings", {});
+      if (n === 1) return call("edit_file", { path: "src/summarize.mjs", old: "temperature: 0.3,", new: "temperature: null," });
+      throw new ModelError("timed out after 120 s", undefined, "timeout");
+    }
+  }
+
+  it("keeps a file with no proven finding out of PATCH.diff and says so in REVIEW.md", async () => {
+    const out = join(tmp, "out-withheld");
+    const r = await fixRepo(join(FIXTURES, "node-app"), { model: new NullsTemperature(), today: "2026-12-19", outDir: out });
+    const sampling = r.scan.findings.findIndex((f) => f.ruleId === "ANT-SAMPLING-400");
+    expect(r.proofs[sampling]!.verdict).toBe("still-failing");
+    expect(r.diff).toBe("");
+    expect(r.changes).toEqual([]);
+    expect(r.withheld.map((w) => w.path)).toEqual(["src/summarize.mjs"]);
+    expect(r.withheld[0]!.diff).toMatch(/^\+\s+temperature: null,$/m);
+    expect(await readFile(join(out, "PATCH.diff"), "utf8")).toBe("");
+    const review = await readFile(join(out, "REVIEW.md"), "utf8");
+    expect(review).toMatch(/## Edits left out of PATCH\.diff/);
+    expect(review).toMatch(/`src\/summarize\.mjs` \(verdicts: .*still-failing/);
+    expect(JSON.parse(await readFile(join(out, "proof.json"), "utf8")).withheld).toEqual([{ path: "src/summarize.mjs", verdicts: expect.arrayContaining(["still-failing"]) }]);
   });
 });

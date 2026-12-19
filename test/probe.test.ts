@@ -87,6 +87,17 @@ describe("proveFinding verdicts against the stub", () => {
     expect(p.before).toMatchObject({ status: 400 });
   });
 
+  it("does not prove temperature=None as a removal (seen in a traced 4B run)", async () => {
+    const text = `client.messages.create(\n    model="claude-opus-5-5",\n    temperature=0.2,\n    max_tokens=64,\n)`;
+    const f = detectOwn({ path: "a.py", text }).find((x) => x.ruleId === "ANT-SAMPLING-400")!;
+    const nulled = text.replace("temperature=0.2,", "temperature=None, top_p=None, top_k=None,");
+    const p = await proveFinding(target, f, text, nulled);
+    expect(p.verdict).not.toBe("fail-pass");
+    expect(p.after).toMatchObject({ status: 400 });
+    const removed = text.replace("    temperature=0.2,\n", "");
+    expect((await proveFinding(target, f, text, removed)).verdict).toBe("fail-pass");
+  });
+
   it("fail-pass for a legacy voice swapped to a Realtime voice", async () => {
     const text = `session.update({ type: "realtime", voice: "fable" })`;
     const { findings, after } = fixAll("rt.ts", text);

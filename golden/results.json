@@ -60,9 +60,10 @@
       "meta": {
         "id": "openworker",
         "filesScanned": 2504,
-        "seconds": 14.760908818,
+        "seconds": 13.035573859,
         "verdicts": {
-          "passes-without-fix": 2
+          "passes-without-fix": 1,
+          "unpatched": 1
         }
       }
     },
@@ -108,7 +109,7 @@
       "meta": {
         "id": "openmaic",
         "filesScanned": 4465,
-        "seconds": 24.195979754000003,
+        "seconds": 27.510050849,
         "verdicts": {
           "text-only": 22,
           "fail-pass": 13,
@@ -173,7 +174,7 @@
       "meta": {
         "id": "deepeval",
         "filesScanned": 3905,
-        "seconds": 15.714579742000002,
+        "seconds": 15.918872594000007,
         "verdicts": {
           "fail-pass": 119,
           "unpatched": 8,
@@ -223,7 +224,7 @@
       "meta": {
         "id": "nanocoder",
         "filesScanned": 2061,
-        "seconds": 8.402216468999999,
+        "seconds": 8.621909750000006,
         "verdicts": {
           "not-probeable": 1,
           "text-only": 1,
@@ -289,7 +290,7 @@
       "meta": {
         "id": "ragflow",
         "filesScanned": 6728,
-        "seconds": 39.28269195,
+        "seconds": 45.79204468199999,
         "verdicts": {
           "fail-pass": 200,
           "unpatched": 46,
@@ -356,7 +357,7 @@
       "meta": {
         "id": "sheprd",
         "filesScanned": 11189,
-        "seconds": 32.25044913399999,
+        "seconds": 32.345803063,
         "verdicts": {
           "text-only": 6,
           "fail-pass": 34,

@@ -161,7 +161,8 @@ export function reviewMd(r: FixResult): string {
   for (const p of r.proofs) counts.set(p.verdict, (counts.get(p.verdict) ?? 0) + 1);
   out.push(
     `Scanned ${r.scan.filesScanned} files on ${r.today}. Stub date: ${r.asOf}. Agent: ${r.agent.model}, stopped by ${r.agent.stop} after ${r.agent.steps} steps and ${r.agent.toolCalls} tool calls` +
-      (r.agent.usage.prompt_tokens + r.agent.usage.completion_tokens ? ` (${r.agent.usage.prompt_tokens} prompt + ${r.agent.usage.completion_tokens} completion tokens).` : "."),
+      (r.agent.usage.prompt_tokens + r.agent.usage.completion_tokens ? ` (${r.agent.usage.prompt_tokens} prompt + ${r.agent.usage.completion_tokens} completion tokens).` : ".") +
+      (r.agent.modelError ? ` The model failed: ${r.agent.modelError}. Edits made before that are below, re-proved on a fresh stub.` : ""),
     "",
     "| Verdict | Findings |",
     "|---|---|",
@@ -183,6 +184,10 @@ export function reviewMd(r: FixResult): string {
     if (u) out.push(`- Why it is open: ${u.reason}`);
     out.push("", ...requestBlock(p.before, "Before"), "", ...requestBlock(p.after, "After"));
   });
+  if (r.withheld.length) {
+    out.push("", "## Edits left out of PATCH.diff", "", "The agent changed these files, but no finding in them was proven with the change, so the edit is not shipped.");
+    for (const w of r.withheld) out.push("", `\`${w.path}\` (verdicts: ${w.verdicts.join(", ")})`, "", "```diff", w.diff.trimEnd(), "```");
+  }
   if (r.testProof) {
     const t = r.testProof;
     out.push("", "## Repo tests", "", `\`${t.before.argv.join(" ")}\` in two throwaway copies (new tests in both, the fix only in the second): **${t.verdict}**.`);

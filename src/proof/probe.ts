@@ -105,9 +105,11 @@ export function buildProbe(rule: Rule, text: string, line: number, column: numbe
       const body: Record<string, unknown> = { model: targetModel(site, text, "anthropic", "claude-opus-5-5"), max_tokens: 16, messages: [{ role: "user", content: "probe" }] };
       for (const p of ["temperature", "top_p", "top_k"]) {
         const v = site.values[p];
-        // the value itself does not matter for the rule, only that the key is sent; keep literals, stand in for variables
+        // the value itself does not matter for the rule, only that the key is sent; keep literals, stand in for variables.
+        // `temperature=None` is not a removal: the SDK sends null, so the key is still on the wire.
         if (v !== undefined) body[p] = v;
         else if (site.unresolved.includes(p)) body[p] = 0.5;
+        else if (site.nulls.includes(p)) body[p] = null;
       }
       return { path: "/v1/messages", headers: { "anthropic-version": ANTHROPIC_VERSION, "content-type": "application/json" }, body, multipart: false };
     }

@@ -31,14 +31,28 @@ export interface ToolContext {
   touched: Set<string>;
   testRuns: { name: string; args: string[]; result: RunResult }[];
   probes: Proof[];
+  /** Latest probe verdict per finding index, from this run's probe calls. */
+  probed?: Map<number, Proof["verdict"]>;
+  /** Probe verdict of the untouched code per finding index, filled lazily by list_findings and the edit tools. */
+  originalVerdicts?: Map<number, Proof["verdict"]>;
   finished?: { summary: string; unresolved: { finding: number; reason: string }[] };
 }
 
 export class ToolError extends Error {}
 
+function parsesAsJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const MAX_READ_LINES = 400;
 const MAX_TOOL_OUTPUT = 60_000;
 const FINDINGS_PAGE = 40;
+const PROVEN: ReadonlySet<string> = new Set(["fail-pass", "text-only"]);
 const SAFE_ARG = /^[\w./:@=+,-]{1,200}$/;
 
 function clip(s: string, max = MAX_TOOL_OUTPUT): string {
@@ -132,6 +146,42 @@ const findingView = (ctx: ToolContext, i: number) => {
   };
 };
 
+/** The probe verdict for the untouched code (unpatched = it fails after the shutdown), computed once per finding. */
+async function originalProbe(ctx: ToolContext, i: number): Promise<Proof["verdict"] | null> {
+  const cache = (ctx.originalVerdicts ??= new Map());
+  if (cache.has(i)) return cache.get(i)!;
+  const f = ctx.findings[i]!;
+  const before = ctx.original.get(f.file);
+  if (before === undefined) return null;
+  const s = await ensureLlmStub(ctx);
+  const sf = getRule(f.ruleId).vendor === "salesforce" ? await ensureSalesforceStub(ctx) : undefined;
+  const v = (await proveFinding({ baseUrl: s.url, requests: () => s.stub.requests, salesforce: sf }, f, before, null)).verdict;
+  cache.set(i, v);
+  return v;
+}
+
+/** What the original code gets from the post-shutdown stub, in words the model can act on. */
+async function originalVerdict(ctx: ToolContext, i: number): Promise<string> {
+  const v = await originalProbe(ctx, i);
+  if (v === "unpatched") return "fails: fix this one, then probe it";
+  if (v === "passes-without-fix") return "passes: the original request still works after the shutdown, so leave the code alone and list it in finish.unresolved";
+  if (v === null) return "unknown";
+  return "not probeable: prove a fix with a repo test, or list it in finish.unresolved";
+}
+
+/**
+ * Refuse edits to a file whose findings all pass on the original code: no probe can prove such an edit, and the
+ * model was already told to leave it. (Seen in traces: Qwen3-4B kept editing a JSON glob after list_findings said so.)
+ */
+async function assertNeedsEdit(ctx: ToolContext, path: string): Promise<void> {
+  const idx = ctx.findings.flatMap((f, i) => (f.file === path ? [i] : []));
+  if (!idx.length) return;
+  for (const i of idx) if ((await originalProbe(ctx, i)) !== "passes-without-fix") return;
+  throw new ToolError(
+    `edit refused: every finding in ${path} (${idx.map((i) => `finding ${i}`).join(", ")}) already passes on the original code after the shutdown, so there is nothing to fix there. List ${idx.length > 1 ? "them" : "it"} in finish.unresolved and move on.`,
+  );
+}
+
 export const TOOLS: ToolDef<z.ZodType>[] = [
   tool({
     name: "list_findings",
@@ -153,9 +203,13 @@ export const TOOLS: ToolDef<z.ZodType>[] = [
         if (d) suggested[file] = d;
       }
       const next = offset + FINDINGS_PAGE < ctx.findings.length ? offset + FINDINGS_PAGE : null;
+      // Probe the untouched code first, so the model knows which findings need no edit at all. (Seen in traces: a 4B
+      // model spent 5+ requests editing a JSON glob whose original request already passes after the shutdown.)
+      const views = [];
+      for (let i = offset; i < offset + page.length; i++) views.push({ ...findingView(ctx, i), original_after_shutdown: await originalVerdict(ctx, i) });
       return JSON.stringify({
         total: ctx.findings.length,
-        findings: page.map((_, i) => findingView(ctx, offset + i)),
+        findings: views,
         suggested_diffs: suggested,
         next_offset: next,
         test_commands: Object.keys(ctx.testCommands),
@@ -225,6 +279,7 @@ export const TOOLS: ToolDef<z.ZodType>[] = [
       "Apply a unified diff (--- a/path, +++ b/path, @@ hunks) to the working copy. Context lines must match exactly; nothing is written unless every file applies. Use it for fixes and for new test files.",
     schema: z.object({ diff: z.string().min(1).max(200_000) }).strict(),
     async run(a, ctx) {
+      for (const m of a.diff.matchAll(/^\+\+\+ (?:b\/)?(\S+)/gm)) if (m[1] !== "/dev/null") await assertNeedsEdit(ctx, m[1]!);
       try {
         const changes = await applyPatch(ctx.dir, a.diff);
         for (const c of changes) {
@@ -236,6 +291,67 @@ export const TOOLS: ToolDef<z.ZodType>[] = [
         if (e instanceof PatchError) throw new ToolError(`patch refused: ${e.message}`);
         throw e;
       }
+    },
+  }),
+  tool({
+    name: "edit_file",
+    description:
+      "Replace one exact piece of text in a repo file: `old` must be copied from read_file output (without the line-number prefix) and appear once, or pass near_line to pick the occurrence closest to it. Easier than apply_patch for small edits; returns the resulting diff.",
+    schema: z
+      .object({
+        path: z.string().min(1).max(500).describe("repo-relative path"),
+        old: z.string().min(1).max(20_000),
+        new: z.string().max(20_000),
+        near_line: z.number().int().min(1).optional(),
+      })
+      .strict(),
+    async run(a, ctx) {
+      const text = await currentText(ctx, a.path);
+      if (text === null) throw new ToolError(`no such file: ${a.path}`);
+      if (a.old === a.new) throw new ToolError("old and new are the same");
+      await assertNeedsEdit(ctx, a.path);
+      const lineOf = (idx: number) => text.slice(0, idx).split("\n").length;
+      const hits: number[] = [];
+      for (let i = text.indexOf(a.old); i !== -1; i = text.indexOf(a.old, i + 1)) hits.push(i);
+      if (!hits.length) {
+        // the usual miss: line-number prefixes or re-indented text copied from read_file
+        const first = a.old.split("\n").find((l) => l.trim())?.replace(/^\s*\d+\|\s?/, "").trim() ?? "";
+        const lines = text.split("\n");
+        const near = first ? lines.findIndex((l) => l.trim() === first) : -1;
+        const hint = near >= 0 ? ` Line ${near + 1} has "${lines[near]!.trim().slice(0, 120)}": copy the text exactly, including indentation, without the "NN| " prefix.` : "";
+        throw new ToolError(`old text not found in ${a.path}.${hint}`);
+      }
+      // An insertion keeps `old` inside `new`, so the same call matches again after it ran. Refuse the repeat instead
+      // of stacking copies. (Seen in a trace: a 4B model sent one such edit_file call 4 times and broke a JSON file.)
+      const k = a.new.indexOf(a.old);
+      if (k !== -1) {
+        const done = hits.filter((h) => h >= k && text.startsWith(a.new, h - k));
+        if (done.length && done.length === hits.length) {
+          throw new ToolError(`this edit is already applied in ${a.path} (line ${lineOf(done[0]! - k)}); running it again would insert the text twice. Next: probe the finding, or finish.`);
+        }
+        for (const d of done) hits.splice(hits.indexOf(d), 1);
+      }
+      let at = hits[0]!;
+      if (hits.length > 1) {
+        if (a.near_line === undefined) throw new ToolError(`old text appears ${hits.length} times in ${a.path} (lines ${hits.map(lineOf).join(", ")}); pass near_line`);
+        at = hits.reduce((best, h) => (Math.abs(lineOf(h) - a.near_line!) < Math.abs(lineOf(best) - a.near_line!) ? h : best));
+      }
+      const after = text.slice(0, at) + a.new + text.slice(at + a.old.length);
+      if (/\.json$/i.test(a.path) && parsesAsJson(text) && !parsesAsJson(after)) {
+        throw new ToolError(`edit refused: ${a.path} would no longer be valid JSON. Re-read the lines around ${lineOf(at)} and keep commas and brackets intact.`);
+      }
+      const diff = createUnifiedDiff(a.path, text, after);
+      try {
+        const changes = await applyPatch(ctx.dir, diff);
+        for (const c of changes) {
+          if (!ctx.original.has(c.path)) ctx.original.set(c.path, c.before);
+          ctx.touched.add(c.path);
+        }
+      } catch (e) {
+        if (e instanceof PatchError) throw new ToolError(`edit refused: ${e.message}`);
+        throw e;
+      }
+      return `edited ${a.path} at line ${lineOf(at)}\n${clip(diff, 4000)}`;
     },
   }),
   tool({
@@ -267,6 +383,7 @@ export const TOOLS: ToolDef<z.ZodType>[] = [
       const sf = getRule(f.ruleId).vendor === "salesforce" ? await ensureSalesforceStub(ctx) : undefined;
       const proof = await proveFinding({ baseUrl: s.url, requests: () => s.stub.requests, salesforce: sf }, f, before, now === before ? null : now);
       ctx.probes.push(proof);
+      (ctx.probed ??= new Map()).set(a.finding, proof.verdict);
       return JSON.stringify(proof);
     },
   }),
@@ -292,7 +409,8 @@ export const TOOLS: ToolDef<z.ZodType>[] = [
   }),
   tool({
     name: "finish",
-    description: "End the run. List every finding you did not fix or could not prove, with the reason. A human reads this.",
+    description:
+      "End the run. Every finding must be either proven by your latest probe of it (verdict fail-pass or text-only) or listed in unresolved with the reason. A human reads this.",
     schema: z
       .object({
         summary: z.string().min(1).max(4000),
@@ -301,6 +419,37 @@ export const TOOLS: ToolDef<z.ZodType>[] = [
       .strict(),
     async run(a, ctx) {
       for (const u of a.unresolved) if (!ctx.findings[u.finding]) throw new ToolError(`no finding ${u.finding}`);
+      // A small model will happily say "no unresolved findings" without touching anything (seen in a traced run:
+      // list_findings -> finish, 0 patches, 0 probes). Every finding has to be accounted for.
+      const listed = new Set(a.unresolved.map((u) => u.finding));
+      const missing = ctx.findings.map((_, i) => i).filter((i) => !listed.has(i) && !PROVEN.has(ctx.probed?.get(i) ?? ""));
+      if (missing.length) {
+        // Say per finding what the probe saw. The first version only said "neither proven nor listed" and the traced
+        // 3B model re-probed and re-sent the same finish. The second handed over a ready list for everything, and the
+        // model used it to skip a finding whose request really fails (verdict unpatched) without trying a fix. So: a
+        // finding that fails on the original code and whose file was never edited gets the fix path, not the list.
+        const fixable = (i: number) => ctx.probed?.get(i) === "unpatched" && !ctx.touched.has(ctx.findings[i]!.file);
+        const why = (i: number): string => {
+          const v = ctx.probed?.get(i);
+          if (!v) return "not probed and not fixed";
+          if (v === "passes-without-fix") return "the probe passes on the original code, so no fix can be proven here";
+          return `latest probe verdict ${v}`;
+        };
+        const shown = missing.slice(0, 20);
+        const lines = shown.map((i) => {
+          if (!fixable(i)) return `- finding ${i}: ${why(i)}`;
+          const f = ctx.findings[i]!;
+          return `- finding ${i}: the original request fails after the shutdown, so this one can be fixed. Next: read_file {"path": ${JSON.stringify(f.file)}, "start_line": ${Math.max(1, f.line - 8)}, "end_line": ${f.line + 8}}, then edit_file, then probe {"finding": ${i}}.`;
+        });
+        if (missing.length > shown.length) lines.push(`- and ${missing.length - shown.length} more`);
+        const giveUp = missing.filter((i) => !fixable(i));
+        const out = [`finish refused: ${missing.length} finding${missing.length === 1 ? "" : "s"} neither proven (probe verdict fail-pass or text-only) nor in unresolved:`, ...lines];
+        if (giveUp.length) {
+          out.push("For the ones you can't fix, call finish with this unresolved list (edit the reasons if you know better):");
+          out.push(JSON.stringify([...a.unresolved, ...giveUp.map((i) => ({ finding: i, reason: why(i) }))]));
+        }
+        throw new ToolError(out.join("\n"));
+      }
       ctx.finished = { summary: a.summary, unresolved: a.unresolved };
       return "ok";
     },
@@ -322,34 +471,42 @@ export function toolSpecs(): ToolSpec[] {
   return TOOLS.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: cleanSchema(t.schema) } }));
 }
 
+export type ToolErrorType = "unknown_tool" | "invalid_json" | "invalid_arguments" | "tool_error" | "budget_exhausted";
+
 export interface ToolOutcome {
   ok: boolean;
   content: string;
+  /** Low-cardinality reason for a refused or failed call; becomes error.type on the trace span. */
+  errorType?: ToolErrorType;
+}
+
+export function toolDescription(name: string): string | undefined {
+  return byName.get(name)?.description;
 }
 
 /** Validate and run one call. Errors come back as text for the model, never as exceptions, except bugs. */
 export async function callTool(name: string, rawArgs: string, ctx: ToolContext): Promise<ToolOutcome> {
   const t = byName.get(name);
-  if (!t) return { ok: false, content: `error: unknown tool '${name}'. Tools: ${TOOLS.map((x) => x.name).join(", ")}` };
+  if (!t) return { ok: false, errorType: "unknown_tool", content: `error: unknown tool '${name}'. Tools: ${TOOLS.map((x) => x.name).join(", ")}` };
   let parsed: unknown;
   try {
     parsed = rawArgs.trim() === "" ? {} : JSON.parse(rawArgs);
   } catch {
-    return { ok: false, content: `error: arguments are not valid JSON: ${rawArgs.slice(0, 200)}` };
+    return { ok: false, errorType: "invalid_json", content: `error: arguments are not valid JSON: ${rawArgs.slice(0, 200)}` };
   }
   const v = t.schema.safeParse(parsed);
   if (!v.success) {
     const issues = v.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
-    return { ok: false, content: `error: invalid arguments for ${name}: ${issues}` };
+    return { ok: false, errorType: "invalid_arguments", content: `error: invalid arguments for ${name}: ${issues}` };
   }
   try {
     // JSON results are built to fit (list_findings pages); cutting them would hand the model broken JSON
     const content = await t.run(v.data, ctx);
     return { ok: true, content: content.startsWith("{") ? content : clip(content) };
   } catch (e) {
-    if (e instanceof ToolError || e instanceof PatchError) return { ok: false, content: `error: ${e.message}` };
+    if (e instanceof ToolError || e instanceof PatchError) return { ok: false, errorType: "tool_error", content: `error: ${e.message}` };
     const code = (e as NodeJS.ErrnoException).code;
-    if (code === "ENOENT" || code === "EISDIR" || code === "EACCES") return { ok: false, content: `error: ${(e as Error).message}` };
+    if (code === "ENOENT" || code === "EISDIR" || code === "EACCES") return { ok: false, errorType: "tool_error", content: `error: ${(e as Error).message}` };
     throw e;
   }
 }

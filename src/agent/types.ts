@@ -29,14 +29,32 @@ export interface ChatRequest {
   tools: readonly ToolSpec[];
 }
 
+/** What the server said about the request besides the message: for traces, not for the loop's logic. */
+export interface ResponseMeta {
+  responseModel?: string;
+  responseId?: string;
+  /** Prompt tokens the server served from its cache (OpenAI prompt_tokens_details, llama.cpp timings.cache_n). */
+  cachedTokens?: number;
+  /** HTTP attempts it took, 1 when nothing was retried. */
+  attempts?: number;
+  tokensPerSecond?: number;
+  promptMs?: number;
+  predictedMs?: number;
+  /** Tool calls recovered from the message text because the server returned none. */
+  toolCallsFromText?: number;
+}
+
 export interface ChatResponse {
   message: AssistantMessage;
   usage?: Usage;
   finishReason?: string;
+  meta?: ResponseMeta;
 }
 
 /** A chat model with tool calling. The real client and the deterministic stub both implement it. */
 export interface ChatModel {
   readonly name: string;
+  /** gen_ai.provider.name in traces; unset means unknown. */
+  readonly provider?: string;
   complete(req: ChatRequest): Promise<ChatResponse>;
 }

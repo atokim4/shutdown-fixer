@@ -75,6 +75,42 @@ describe("OpenAICompatibleModel", () => {
     expect(calls).toBe(3);
   });
 
+  it("does not retry a request that timed out", async () => {
+    let calls = 0;
+    const slow: typeof fetch = async () => {
+      calls++;
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    };
+    const m = new OpenAICompatibleModel({ baseURL: "http://127.0.0.1:9/v1", apiKey: "k", model: "x", timeoutMs: 5000, fetch: slow, sleep: noSleep });
+    const err = await m.complete({ messages: [], tools: [] }).catch((e: ModelError) => e);
+    expect(err).toMatchObject({ kind: "timeout", message: "timed out after 5 s" });
+    expect(calls).toBe(1);
+  });
+
+  it("caps output at 1024 tokens unless told otherwise", async () => {
+    const f = await fake([ok({ role: "assistant", content: "x" }), ok({ role: "assistant", content: "x" })]);
+    await new OpenAICompatibleModel({ baseURL: f.url, apiKey: "k", model: "x" }).complete({ messages: [], tools: [] });
+    await new OpenAICompatibleModel({ baseURL: f.url, apiKey: "k", model: "x", maxTokens: 64 }).complete({ messages: [], tools: [] });
+    expect(f.seen.map((s) => s.body.max_tokens)).toEqual([1024, 64]);
+  });
+
+  it("recovers tool calls written as text and reports llama.cpp timings", async () => {
+    const body = {
+      id: "chatcmpl-1",
+      model: "qwen2.5-coder-3b-instruct-q4_k_m",
+      choices: [{ message: { role: "assistant", content: '```json\n{"name": "list_findings", "arguments": {"offset": 0}}\n```' }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 1416, completion_tokens: 22, prompt_tokens_details: { cached_tokens: 1415 } },
+      timings: { cache_n: 1415, prompt_ms: 26864.9, predicted_ms: 1375.9, predicted_per_second: 15.26 },
+    };
+    const tools = [{ type: "function" as const, function: { name: "list_findings", description: "d", parameters: { type: "object" } } }];
+    const f = await fake([() => Response.json(body), () => Response.json(body)]);
+    const r = await new OpenAICompatibleModel({ baseURL: f.url, apiKey: "k", model: "x" }).complete({ messages: [], tools });
+    expect(r.message).toEqual({ role: "assistant", content: null, tool_calls: [{ id: "text_0_0", type: "function", function: { name: "list_findings", arguments: '{"offset":0}' } }] });
+    expect(r.meta).toEqual({ attempts: 1, responseModel: "qwen2.5-coder-3b-instruct-q4_k_m", responseId: "chatcmpl-1", cachedTokens: 1415, tokensPerSecond: 15.26, promptMs: 26865, predictedMs: 1376, toolCallsFromText: 1 });
+    const off = await new OpenAICompatibleModel({ baseURL: f.url, apiKey: "k", model: "x", recoverTextToolCalls: false }).complete({ messages: [], tools });
+    expect(off.message.tool_calls).toBeUndefined();
+  });
+
   it("refuses to start without a key or a model", () => {
     expect(() => new OpenAICompatibleModel({ baseURL: "x", apiKey: "", model: "m" })).toThrow(ModelError);
     expect(() => new OpenAICompatibleModel({ baseURL: "x", apiKey: "k", model: "" })).toThrow(/model/);

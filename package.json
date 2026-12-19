@@ -1,6 +1,6 @@
 {
   "name": "shutdown-fixer",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Coding agent that patches the Jan-Feb 2027 API shutdowns and proves each fix with a test that fails before and passes after, against local post-shutdown stub servers",
   "license": "MIT",
   "type": "module",
@@ -22,6 +22,8 @@
     "golden:heldout": "tsx src/golden/run.ts --set golden/heldout --strict"
   },
   "dependencies": {
+    "@sentry/core": "11.28.0",
+    "@sentry/node": "11.28.0",
     "hono": "4.13.27",
     "ts-morph": "28.0.0",
     "tsx": "4.23.16",
