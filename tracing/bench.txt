@@ -1,0 +1,12 @@
+llama-bench b13507, 4 threads, CPU only (4 vCPU, 15 GB RAM), 2026-12-19
+qwen2.5-coder-1.5b-instruct Q4_K_M: pp512 109.41 t/s, tg64 9.57 t/s (ran while other downloads were going)
+qwen2.5-coder-3b-instruct Q4_K_M:  pp512 86.91 t/s, tg32 23.76 t/s
+Qwen2.5-Coder-7B-Instruct Q4_K_M (bartowski): pp512 32.20 t/s, tg32 10.89 t/s
+
+Real agent request (system prompt + 8 tool schemas + task, 1416 prompt tokens), 7B server with other jobs on the box:
+  prompt 10.43 t/s, generation 0.54 t/s, 177.5 s for a 22-token answer. Cause: container cgroup memory.max = 6 GiB
+  (free shows 15 GB host RAM); 4.4 GiB model + KV + Chrome + node -> page cache thrash, 50% iowait, swap full.
+  The first 7B server died mid-run (traced run ow-1: chat span ModelError "fetch failed").
+  Decision: 7B is out on this box. Next: 3B.
+7B first answer (temperature 0): content = "```json\n{\"name\": \"list_findings\", \"arguments\": {\"offset\": 0}}\n```", no tool_calls.
+Qwen3-4B-Instruct-2507 Q4_K_M (unsloth, apache-2.0): pp512 50.28 t/s, tg32 19.60 t/s

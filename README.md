@@ -164,10 +164,13 @@ node bin/shutdown-fixer.mjs trace-view traces.jsonl            # span tree
 node bin/shutdown-fixer.mjs trace-view --totals traces.jsonl   # tokens, cache hits, broken and repeated tool calls
 ```
 
-Running it against Qwen2.5-Coder-3B and Qwen3-4B on llama.cpp (CPU, 6 GiB) turned up 8 bugs in the agent and its
+Running it against Qwen2.5-Coder-3B and Qwen3-4B on llama.cpp (CPU, 6 GiB) turned up 9 bugs in the agent and its
 tools: tool calls written as text, a timeout retried for 483 s, a probe that read another object's `model`, unified
 diffs a 4B model can't write, a timeout that discarded proven work, `temperature=None` passing the gate, an insertion
-applied four times, and edits to lines that needed none. Each fix has a test that fails without it.
+applied four times, edits to lines that needed none, and a PATCH.diff that still carried an edit the gate had
+rejected. Each fix has a test that fails without it. Every run, number and fix is in
+[tracing/RESULTS.md](tracing/RESULTS.md), with the captured envelopes in `tracing/traces/` (read them with
+`trace-view`).
 
 ## What's inside
 
