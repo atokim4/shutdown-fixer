@@ -1,5 +1,5 @@
 {
-  "about": "Held-out check: three public PRs from 2026-12-04..17 that moved code off a model retiring in Jan-Feb 2027. None of them was looked at while the detectors were tuned (tuning stopped at 0.2.0 on the six golden repos). The tool runs on each PR's BASE commit, the code before the author's fix. The human findings are the places the author changed, read from the PR diff; every other tool finding is labeled by hand. A `breaks` label on base in a file the PR did not touch is a live default the PR left behind.",
+  "about": "Held-out check: three public PRs from 2026-12-04..17 that moved code off a model retiring in Jan-Feb 2027. None of them was looked at while the detectors were tuned (tuning stopped at 0.2.0 on the six golden repos; 0.3.0 adds general rules written after reading the 0.2.0 results here, so for 0.3.0 this set is no longer held-out). The tool runs on each PR's BASE commit, the code before the author's fix. The human findings are the places the author changed, read from the PR diff; every other tool finding is labeled by hand. A `breaks` label on base in a file the PR did not touch is a live default the PR left behind.",
   "title": "Held-out set results",
   "intro": "Each repo is a fresh clone at the base commit of a public retirement PR (the code before the author's fix). Human findings are the call sites the PR author changed, read from the PR diff on 2026-12-19. These repos were not used to tune the detectors.",
   "checkedOn": "2026-12-19",
@@ -112,5 +112,6 @@
       ]
     }
   ],
-  "baselineNote": "That run was the first time the tool saw these repos. A later column on this table was built after seeing the results, so it no longer counts as held-out."
+  "baselineNote": "That run was the first time the tool saw these repos. A later column on this table was built after seeing the results, so it no longer counts as held-out.",
+  "afterLabel": "built after seeing these results, no longer held-out"
 }

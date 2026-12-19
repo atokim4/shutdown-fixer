@@ -2,7 +2,7 @@ import { RULES, getRule } from "../registry/rules.ts";
 import { scanWithLlmStudio } from "./engines/llm-studio.ts";
 import { scanWithSfAuth } from "./engines/sf-auth.ts";
 import { scanWithShopify, shopifyAppDirs } from "./engines/shopify.ts";
-import { demoteReuse } from "./context.ts";
+import { demoteReuse, servesOpenAiApi } from "./context.ts";
 import { TEST_PATH, detectOwn } from "./own.ts";
 import { lineStarts, lineText } from "./text.ts";
 import type { EngineName, Finding, RepoFile, ScanReport } from "./types.ts";
@@ -76,15 +76,16 @@ export interface ScanOptions {
 export function scanFiles(files: RepoFile[]): Omit<ScanReport, "root" | "filesScanned"> {
   const findings: Finding[] = [];
   const report: Omit<ScanReport, "root" | "filesScanned"> = { findings: [], disagreements: [], errors: [] };
+  const repo = { servesOpenAiApi: servesOpenAiApi(files) };
   for (const file of files) {
     const starts = lineStarts(file.text);
     const own = detectOwn(file);
     try {
       const studio = scanWithLlmStudio(file);
-      findings.push(...demoteReuse(file, starts, [...own, ...studio.findings.filter((f) => keepEngineSampling(file, starts, f))], isIdRule));
+      findings.push(...demoteReuse(file, starts, [...own, ...studio.findings.filter((f) => keepEngineSampling(file, starts, f))], isIdRule, repo));
       report.disagreements.push(...studio.disagreements);
     } catch (e) {
-      findings.push(...demoteReuse(file, starts, own, isIdRule));
+      findings.push(...demoteReuse(file, starts, own, isIdRule, repo));
       report.errors.push({ engine: "llm-migration-studio", file: file.path, error: (e as Error).message });
     }
   }

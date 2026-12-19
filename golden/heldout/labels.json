@@ -1,5 +1,5 @@
 {
-  "about": "Hand labels for every tool finding on the held-out bases that is not a human match. Labeled 2026-12-19 after the 0.2.0 tuning; no detector change was made after these labels were written. Label meanings are in src/golden/score.ts.",
+  "about": "Hand labels for every tool finding on the held-out bases that is not a human match. Labeled 2026-12-19 after the 0.2.0 tuning; 0.3.0 changed the detectors after reading them (general rules: gateway inbound aliases, more check shapes, assertions, cost calls); the frozen 0.2.0 baseline is still scored next to it. Label meanings are in src/golden/score.ts.",
   "repos": {
     "agent-samples": [
       { "file": "\\.env\\.example$", "label": "stale", "why": "example env file; users copy it, but the code reads the value at runtime" },
@@ -55,5 +55,7 @@
       { "file": "^web/src/components/dashboard/views/routing-view\\.tsx$", "label": "keep", "why": "UI copy explaining which generic aliases clients send" }
     ]
   },
-  "misses": {}
+  "misses": {
+    "voice-gateway-H2": "Lost in 0.3.0. The branches the author removed are equality checks (`lower == \"tts-1-hd\"`, `starts_with(\"gpt-4o\")`), which the tool has demoted since 0.2.0 because most such checks must stay. 0.2.0 matched H2 only through router_engine.rs:86, the gateway's own tts-1/whisper-1 alias check, which 0.3.0 now correctly leaves alone. A routing check that sends a retired id upstream looks the same as one that must stay; telling them apart needs data flow."
+  }
 }

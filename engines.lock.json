@@ -8,7 +8,7 @@
     },
     "sf-auth-cutover": {
       "repo": "https://github.com/atokim4/sf-auth-cutover.git",
-      "commit": "b3585039719274bc6b6fa3152a34936a6cb86908",
+      "commit": "9dc8c19a01767eff8c89f879b87187442de649c3",
       "uses": ["src/detector", "src/fix", "src/stub"]
     },
     "shopify-token-codemod": {

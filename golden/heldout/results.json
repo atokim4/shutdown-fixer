@@ -1,25 +1,25 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "generatedOn": "2026-12-19",
   "asOf": "2027-03-01",
   "totals": {
     "primary": 5,
-    "primaryCaught": 4,
+    "primaryCaught": 3,
     "primaryInRegistry": 4,
-    "primaryInRegistryCaught": 4,
+    "primaryInRegistryCaught": 3,
     "proven": 2,
-    "findings": 92,
+    "findings": 55,
     "byLabel": {
-      "human": 27,
+      "human": 18,
       "breaks": 12,
-      "stale": 23,
-      "keep": 30,
+      "stale": 18,
+      "keep": 7,
       "wrong": 0
     },
-    "harmfulEdits": 19,
+    "harmfulEdits": 0,
     "unlabeled": 0,
-    "precision": 0.6739130434782609,
-    "actionable": 0.42391304347826086
+    "precision": 0.8727272727272727,
+    "actionable": 0.5454545454545454
   },
   "repos": [
     {
@@ -59,7 +59,7 @@
       "meta": {
         "id": "agent-samples",
         "filesScanned": 182,
-        "seconds": 0.731979576,
+        "seconds": 1.067900106,
         "verdicts": {
           "fail-pass": 11
         }
@@ -103,7 +103,7 @@
       "meta": {
         "id": "vibe-cooking",
         "filesScanned": 174,
-        "seconds": 0.3775183640000003,
+        "seconds": 0.538215561,
         "verdicts": {
           "fail-pass": 1,
           "unpatched": 1
@@ -112,7 +112,7 @@
     },
     {
       "id": "voice-gateway",
-      "findings": 79,
+      "findings": 42,
       "humans": [
         {
           "id": "voice-gateway-H1",
@@ -123,35 +123,25 @@
           "matchedBy": [
             "src/canonical.rs:52 OAI-2027-01-06-TTS",
             "src/main.rs:116 OAI-2027-01-06-TTS",
-            "src/main.rs:402 OAI-2027-01-06-TTS",
-            "src/main.rs:403 OAI-2027-01-06-TTS",
             "src/main.rs:405 OAI-2027-01-06-TTS",
             "src/main.rs:717 OAI-2027-01-06-TTS",
             "src/main.rs:984 OAI-2027-01-06-TTS",
             "src/main.rs:2764 OAI-2027-01-06-TTS",
             "src/main.rs:2852 OAI-2027-01-06-TTS",
-            "src/main.rs:2977 OAI-2027-01-06-TTS",
-            "src/main.rs:2981 OAI-2027-01-06-TTS",
             "src/realtime.rs:647 OAI-2027-01-06-TTS",
             "src/store.rs:3122 OAI-2027-01-06-TTS",
-            "src/store.rs:3123 OAI-2027-01-06-TTS",
             "src/store.rs:4133 OAI-2027-01-06-TTS",
-            "src/store.rs:4249 OAI-2027-01-06-TTS",
             "src/store.rs:4527 OAI-2027-01-06-TTS",
-            "src/store.rs:4556 OAI-2027-01-06-TTS",
-            "src/store.rs:4606 OAI-2027-01-06-TTS",
-            "src/store.rs:4626 OAI-2027-01-06-TTS"
+            "src/store.rs:4606 OAI-2027-01-06-TTS"
           ]
         },
         {
           "id": "voice-gateway-H2",
           "secondary": false,
           "inRegistry": true,
-          "caught": true,
+          "caught": false,
           "proven": false,
-          "matchedBy": [
-            "src/router_engine.rs:86 OAI-2027-01-06-TTS"
-          ]
+          "matchedBy": []
         },
         {
           "id": "voice-gateway-H3",
@@ -176,63 +166,62 @@
         }
       ],
       "byLabel": {
-        "human": 25,
+        "human": 16,
         "breaks": 4,
-        "stale": 20,
-        "keep": 30,
+        "stale": 15,
+        "keep": 7,
         "wrong": 0
       },
-      "harmfulEdits": 19,
+      "harmfulEdits": 0,
       "unlabeled": [],
       "labelHits": [
         2,
-        1,
+        0,
         1,
         1,
         1,
         2,
         2,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        2,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
         3,
+        0,
         1,
-        1,
-        1,
-        1,
-        1,
-        3,
-        2,
-        1,
-        1,
-        2,
-        2,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        3,
-        1,
-        2,
-        4
+        0
       ],
       "meta": {
         "id": "voice-gateway",
         "filesScanned": 146,
-        "seconds": 1.357129135,
+        "seconds": 1.3032565409999997,
         "verdicts": {
-          "unpatched": 31,
-          "fail-pass": 37,
-          "passes-without-fix": 7,
-          "text-only": 4
+          "unpatched": 20,
+          "fail-pass": 16,
+          "passes-without-fix": 6
         }
       }
     }

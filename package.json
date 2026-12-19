@@ -1,6 +1,6 @@
 {
   "name": "shutdown-fixer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Coding agent that patches the Jan-Feb 2027 API shutdowns and proves each fix with a test that fails before and passes after, against local post-shutdown stub servers",
   "license": "MIT",
   "type": "module",

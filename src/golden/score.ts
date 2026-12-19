@@ -49,6 +49,8 @@ export interface Manifest {
   intro?: string;
   /** What the before/after table means for this set. */
   baselineNote?: string;
+  /** Appended to the "this run" row label, e.g. to say the set is no longer held-out for this build. */
+  afterLabel?: string;
   checkedOn: string;
   repos: ManifestRepo[];
 }
@@ -306,7 +308,7 @@ export function renderResults(manifest: Manifest, scores: RepoScore[], meta: Run
     );
     out.push(`| | Primary caught | Findings | Precision | Actionable | Harmful edits | unlabeled |`, `|---|---|---|---|---|---|---|`);
     out.push(`| ${before.label} | ${b.primaryCaught}/${b.primary} | ${b.findings} | ${pct(b.precision)} | ${pct(b.actionable)} | ${b.harmfulEdits} | ${b.unlabeled} |`);
-    out.push(`| ${info.version} (this run) | ${t.primaryCaught}/${t.primary} | ${t.findings} | ${pct(t.precision)} | ${pct(t.actionable)} | ${t.harmfulEdits} | ${t.unlabeled} |`, ``);
+    out.push(`| ${info.version} (this run${manifest.afterLabel ? `, ${manifest.afterLabel}` : ""}) | ${t.primaryCaught}/${t.primary} | ${t.findings} | ${pct(t.precision)} | ${pct(t.actionable)} | ${t.harmfulEdits} | ${t.unlabeled} |`, ``);
   }
   const misses = scores.flatMap((s) => s.humans.filter((h) => !h.caught).map((h) => ({ h, r: repoOf(s.id) })));
   if (misses.length) {

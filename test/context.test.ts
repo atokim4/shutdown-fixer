@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enclosingCollection, inPythonDocstring, reuseContext } from "../src/detect/context.ts";
+import { enclosingCollection, inPythonDocstring, reuseContext, servesOpenAiApi } from "../src/detect/context.ts";
 import { detectModelIds } from "../src/detect/own.ts";
 import { keepEngineSampling, scanFiles } from "../src/detect/scan.ts";
 import { lineStarts } from "../src/detect/text.ts";
@@ -160,5 +160,86 @@ describe("keepEngineSampling", () => {
   it("leaves other rules alone", () => {
     const g = { ...f(1), ruleId: "OAI-2027-01-14-GPT4O" };
     expect(keepEngineSampling(file("x_test.go", "gpt-4o"), [0], g)).toBe(true);
+  });
+});
+
+describe("reuseContext: more check shapes (held-out lesson, after the frozen run)", () => {
+  it.each([
+    ["a.rs", `if raw.eq_ignore_ascii_case("whisper-1") {`],
+    ["A.java", `if (model.equalsIgnoreCase("gpt-4o")) {`],
+    ["a.go", `if strings.EqualFold(m, "gpt-4o-mini") {`],
+    ["a.rs", `        "gpt-4o-mini" | "gpt-4o" => Pool::OpenAi,`],
+    ["a.ts", `    case "gpt-4o":`],
+    ["a.go", `	case "gpt-4o", "gpt-4o-mini":`],
+    ["a.rs", `    assert_eq!(pick("gpt-4o"), Pool::OpenAi);`],
+    ["a.py", `    assert route("gpt-4o-mini") == "openai"`],
+  ])("%s: %s", (path, text) => {
+    expect(ctx(path, text)).toBe("membership");
+  });
+
+  it("a cost function call prices the id", () => {
+    expect(ctx("upstream.rs", `let c = calculate_stt_cost_usd(&usage, 8000, "gpt-4o-mini-transcribe");`)).toBe("billing");
+  });
+
+  it("PHP array keys with => are not match arms", () => {
+    expect(ctx("config.php", `    'model' => 'gpt-4o',`)).toBe(null);
+  });
+});
+
+describe("servesOpenAiApi and inbound aliases", () => {
+  const route = file("src/main.rs", `Router::new()\n    .route("/v1/audio/transcriptions", post(transcribe))\n`);
+
+  it.each([
+    ["axum", `.route("/v1/audio/speech", post(speech))`],
+    ["express", `app.post("/v1/chat/completions", handler)`],
+    ["fastapi", `@app.post("/v1/audio/transcriptions")`],
+    ["go mux", `mux.HandleFunc("/v1/models", list)`],
+    ["hono router", `router.post('/v1/responses', h)`],
+  ])("detects a %s route", (_n, text) => {
+    expect(servesOpenAiApi([file("server.ts", text)])).toBe(true);
+  });
+
+  it.each([
+    ["axios client", `await client.post("/v1/chat/completions", body)`],
+    ["httpx", `r = httpx.post(f"{base}/v1/audio/transcriptions", files=f)`],
+    ["fetch", `fetch("/v1/chat/completions", { method: "POST" })`],
+    ["route in tests only", `app.post("/v1/chat/completions", h)`, "tests/stub.ts"],
+    ["route in examples only", `app.post("/v1/chat/completions", h)`, "examples/server.ts"],
+  ])("ignores %s", (_n, text, path = "a.ts") => {
+    expect(servesOpenAiApi([file(path, text)])).toBe(false);
+  });
+
+  /** reuseContext for the first finding of `rule` in `text`, inside a repo that serves (or not) the API. */
+  function inRepo(text: string, serves: boolean, path = "src/catalog.rs") {
+    const f = file(path, text);
+    const hits = scanFiles(serves ? [route, f] : [f]).findings.filter((h) => h.file === path);
+    return hits;
+  }
+
+  it("a generic alias as the first argument of a catalog entry loses its edit in a gateway", () => {
+    const text = `    entry("whisper-1", "gateway", "gateway", &["stt"], "generic STT"),\n`;
+    const gw = inRepo(text, true);
+    expect(gw.length).toBeGreaterThan(0);
+    expect(gw.every((h) => !h.edit && h.confidence === "low")).toBe(true);
+    expect(gw[0]!.note).toMatch(/serves an OpenAI-compatible API/);
+    expect(inRepo(text, false).some((h) => h.edit)).toBe(true);
+  });
+
+  it("a voice list in a gateway is what its clients may send", () => {
+    const text = `const VOICES: &[&str] = &[\n    "alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage",\n];\n`;
+    const gw = inRepo(text, true, "src/voices.rs").filter((h) => h.ruleId === "OAI-REALTIME-LEGACY-VOICE");
+    expect(gw.length).toBeGreaterThan(0);
+    expect(gw.every((h) => !h.edit)).toBe(true);
+  });
+
+  it("the gateway's own outbound default still gets a fix", () => {
+    const text = `Config {\n    openai_stt_model: "gpt-4o-mini-transcribe".into(),\n}\n`;
+    const gw = inRepo(text, true, "src/config.rs");
+    expect(gw.some((h) => h.ruleId === "OAI-2027-02-26-TRANSCRIBE" && h.edit && h.confidence !== "low")).toBe(true);
+  });
+
+  it("a curl example of its own endpoint and prose about the alias are left alone", () => {
+    expect(inRepo(`const ex = \`curl localhost:8080/v1/audio/transcriptions -F "model=whisper-1"\`;\n`, true, "web/ex.ts").some((h) => h.edit)).toBe(false);
+    expect(inRepo(`  hint: "Standard tts-1 / whisper-1 requests match this default chain",\n`, true, "web/view.tsx").some((h) => h.edit)).toBe(false);
   });
 });

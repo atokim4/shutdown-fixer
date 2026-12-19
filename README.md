@@ -18,7 +18,7 @@ Node 22.12 or newer.
 ```sh
 git clone https://github.com/atokim4/shutdown-fixer && cd shutdown-fixer
 npm ci            # also fetches the four engine repos at pinned commits (see below)
-npm run check     # typecheck + 393 tests
+npm run check     # typecheck + 417 tests
 
 node bin/shutdown-fixer.mjs scan path/to/repo
 node bin/shutdown-fixer.mjs fix path/to/repo --out /tmp/review --test "unit=npm test"
@@ -68,7 +68,10 @@ patched one. The stub knows the dated rules:
 
 The Salesforce probe asks the sf-auth-cutover parser which login flow sits at the call site and which host the code
 talks to. That caught a half-fix in our own codemod: it swaps `grant_type` to `client_credentials` but keeps the
-`login.salesforce.com` URL, and the probe reports it as `still-failing` instead of passing it.
+`login.salesforce.com` URL, and the probe reports it as `still-failing` instead of passing it. Wiring the codemod in
+also turned up a second bug in it: when `oauth2` was built somewhere else, it rewrote the `login()` call and then gave
+up on the `Connection`, leaving half a patch. That one is fixed upstream (sf-auth-cutover 9dc8c19, with a
+fail-without/pass-with test) and the adapter still drops a file's patch if the codemod gives up on any finding in it.
 
 **Repo tests.** With `--test`, the repo's own test command runs in a throwaway copy with fake keys and the SDK base
 URLs pointed at the stub: once without the patch, once with it. No shell, a scrubbed environment, proxies pointed at
@@ -90,6 +93,7 @@ in a catalog, docs or a test), `keep` (has to stay, like a price table) or `wron
 |---|---|---|---|---|---|
 | v0.1.0, untuned | 4/9 | 709 | 73% | 16% | 132 |
 | 0.2.0 | 4/9 | 508 | 97% | 23% | 3 |
+| 0.3.0 | 4/9 | 503 | 97% | 23% | 3 |
 
 Inside the registry's scope it catches 4 of 7. The misses are listed with reasons in
 [golden/RESULTS.md](golden/RESULTS.md): three are bugs no scanner can see (an error mapped to a retryable 500, a URL
@@ -102,15 +106,24 @@ base commits, scoring it against what each author actually changed (`npm run gol
 | | Author's fixes caught (in scope) | Findings | Precision | Actionable | Harmful edits |
 |---|---|---|---|---|---|
 | 0.2.0, held-out | 4/4 | 92 | 67% | 42% | 19 |
+| 0.3.0, after reading those results | 3/4 | 55 | 87% | 55% | 0 |
 
-That table is less flattering and I'm keeping it that way. In one sample repo the PR moved one agent off
-`gpt-4o-mini` and the tool found 8 more live `gpt-4o`/`gpt-4o-mini` defaults in the other samples. All 19 harmful edits
-are in one Rust voice gateway that *serves* an OpenAI-compatible API: `whisper-1` and `nova` there are names its own
-clients send, and the tool tried to swap them. Details in [golden/heldout/RESULTS.md](golden/heldout/RESULTS.md).
+The first row is the honest held-out number. In one sample repo the PR moved one agent off `gpt-4o-mini` and the tool
+found 8 more live `gpt-4o`/`gpt-4o-mini` defaults in the other samples. All 19 harmful edits were in one Rust voice
+gateway that *serves* an OpenAI-compatible API: `whisper-1` and `nova` there are names its own clients send, and the
+tool tried to swap them.
+
+0.3.0 learns that as a general rule: if a repo registers its own `/v1/audio/*` or `/v1/chat/completions` routes, alias
+ids as catalog entries and voice lists are inbound and keep their text; the gateway's own upstream default still gets
+a fix. It also reads `eq_ignore_ascii_case`, Rust match arms, `case` labels, assertions and cost functions as checks.
+The second row was built after seeing the first, so it is not a held-out score anymore, and it cost one catch: the
+only line that matched the router fix was the gateway's alias check, which is now correctly left alone. The branches
+the author really removed are `==` checks, which the tool demotes on purpose. Details in
+[golden/heldout/RESULTS.md](golden/heldout/RESULTS.md).
 
 Other limits worth knowing:
 
-- Most findings on the golden set do get a fail-pass probe (373 of 508), but those are the easy ones: literal ids and
+- Most findings on the golden set do get a fail-pass probe (368 of 503), but those are the easy ones: literal ids and
   params. Only 2 of the 9 human findings are proven that way, because the hard bugs pass the value through a
   variable, a settings object or an error path, which the probe can't rebuild.
 - The SOAP `login()` fault body for Summer '27 is not published; the stub's body is a guess and the rule says so.

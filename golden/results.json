@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "generatedOn": "2026-12-19",
   "asOf": "2027-03-01",
   "totals": {
@@ -8,18 +8,18 @@
     "primaryInRegistry": 7,
     "primaryInRegistryCaught": 4,
     "proven": 2,
-    "findings": 508,
+    "findings": 503,
     "byLabel": {
       "human": 17,
       "breaks": 98,
-      "stale": 380,
+      "stale": 375,
       "keep": 6,
       "wrong": 7
     },
     "harmfulEdits": 3,
     "unlabeled": 0,
-    "precision": 0.9744094488188977,
-    "actionable": 0.2263779527559055
+    "precision": 0.974155069582505,
+    "actionable": 0.2286282306163022
   },
   "repos": [
     {
@@ -60,7 +60,7 @@
       "meta": {
         "id": "openworker",
         "filesScanned": 2504,
-        "seconds": 13.488894238,
+        "seconds": 14.760908818,
         "verdicts": {
           "passes-without-fix": 2
         }
@@ -108,7 +108,7 @@
       "meta": {
         "id": "openmaic",
         "filesScanned": 4465,
-        "seconds": 24.275378639,
+        "seconds": 24.195979754000003,
         "verdicts": {
           "text-only": 22,
           "fail-pass": 13,
@@ -173,7 +173,7 @@
       "meta": {
         "id": "deepeval",
         "filesScanned": 3905,
-        "seconds": 15.948967061000003,
+        "seconds": 15.714579742000002,
         "verdicts": {
           "fail-pass": 119,
           "unpatched": 8,
@@ -223,7 +223,7 @@
       "meta": {
         "id": "nanocoder",
         "filesScanned": 2061,
-        "seconds": 8.261132845999994,
+        "seconds": 8.402216468999999,
         "verdicts": {
           "not-probeable": 1,
           "text-only": 1,
@@ -289,7 +289,7 @@
       "meta": {
         "id": "ragflow",
         "filesScanned": 6728,
-        "seconds": 43.94304229899999,
+        "seconds": 39.28269195,
         "verdicts": {
           "fail-pass": 200,
           "unpatched": 46,
@@ -299,7 +299,7 @@
     },
     {
       "id": "sheprd",
-      "findings": 62,
+      "findings": 57,
       "humans": [
         {
           "id": "sheprd-H1",
@@ -335,7 +335,7 @@
       "byLabel": {
         "human": 12,
         "breaks": 3,
-        "stale": 46,
+        "stale": 41,
         "keep": 0,
         "wrong": 1
       },
@@ -346,20 +346,20 @@
         0,
         1,
         1,
-        3,
+        2,
         1,
         1,
-        33,
+        29,
         3,
         1
       ],
       "meta": {
         "id": "sheprd",
         "filesScanned": 11189,
-        "seconds": 37.55857056300002,
+        "seconds": 32.25044913399999,
         "verdicts": {
           "text-only": 6,
-          "fail-pass": 39,
+          "fail-pass": 34,
           "unpatched": 13,
           "passes-without-fix": 4
         }
