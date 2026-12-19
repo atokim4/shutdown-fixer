@@ -1,0 +1,369 @@
+{
+  "version": "0.2.0",
+  "generatedOn": "2026-12-19",
+  "asOf": "2027-03-01",
+  "totals": {
+    "primary": 9,
+    "primaryCaught": 4,
+    "primaryInRegistry": 7,
+    "primaryInRegistryCaught": 4,
+    "proven": 2,
+    "findings": 508,
+    "byLabel": {
+      "human": 17,
+      "breaks": 98,
+      "stale": 380,
+      "keep": 6,
+      "wrong": 7
+    },
+    "harmfulEdits": 3,
+    "unlabeled": 0,
+    "precision": 0.9744094488188977,
+    "actionable": 0.2263779527559055
+  },
+  "repos": [
+    {
+      "id": "openworker",
+      "findings": 2,
+      "humans": [
+        {
+          "id": "openworker-H1",
+          "secondary": false,
+          "inRegistry": true,
+          "caught": true,
+          "proven": false,
+          "matchedBy": [
+            "coworker/server/manager.py:10260 ANT-SAMPLING-400"
+          ]
+        }
+      ],
+      "byLabel": {
+        "human": 1,
+        "breaks": 0,
+        "stale": 0,
+        "keep": 1,
+        "wrong": 0
+      },
+      "harmfulEdits": 0,
+      "unlabeled": [],
+      "labelHits": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "meta": {
+        "id": "openworker",
+        "filesScanned": 2504,
+        "seconds": 13.488894238,
+        "verdicts": {
+          "passes-without-fix": 2
+        }
+      }
+    },
+    {
+      "id": "openmaic",
+      "findings": 39,
+      "humans": [
+        {
+          "id": "openmaic-H1",
+          "secondary": false,
+          "inRegistry": false,
+          "caught": false,
+          "proven": false,
+          "matchedBy": []
+        }
+      ],
+      "byLabel": {
+        "human": 0,
+        "breaks": 5,
+        "stale": 33,
+        "keep": 0,
+        "wrong": 1
+      },
+      "harmfulEdits": 0,
+      "unlabeled": [],
+      "labelHits": [
+        1,
+        1,
+        1,
+        2,
+        0,
+        1,
+        3,
+        1,
+        1,
+        3,
+        21,
+        0,
+        1,
+        3,
+        0
+      ],
+      "meta": {
+        "id": "openmaic",
+        "filesScanned": 4465,
+        "seconds": 24.275378639,
+        "verdicts": {
+          "text-only": 22,
+          "fail-pass": 13,
+          "unpatched": 4
+        }
+      }
+    },
+    {
+      "id": "deepeval",
+      "findings": 144,
+      "humans": [
+        {
+          "id": "deepeval-H1",
+          "secondary": false,
+          "inRegistry": true,
+          "caught": false,
+          "proven": false,
+          "matchedBy": []
+        }
+      ],
+      "byLabel": {
+        "human": 0,
+        "breaks": 87,
+        "stale": 51,
+        "keep": 5,
+        "wrong": 1
+      },
+      "harmfulEdits": 3,
+      "unlabeled": [],
+      "labelHits": [
+        4,
+        9,
+        4,
+        1,
+        2,
+        62,
+        1,
+        0,
+        1,
+        2,
+        5,
+        0,
+        0,
+        1,
+        4,
+        1,
+        0,
+        3,
+        0,
+        0,
+        2,
+        0,
+        1,
+        0,
+        2,
+        2,
+        4,
+        28,
+        2,
+        3
+      ],
+      "meta": {
+        "id": "deepeval",
+        "filesScanned": 3905,
+        "seconds": 15.948967061000003,
+        "verdicts": {
+          "fail-pass": 119,
+          "unpatched": 8,
+          "passes-without-fix": 6,
+          "not-probeable": 8,
+          "text-only": 3
+        }
+      }
+    },
+    {
+      "id": "nanocoder",
+      "findings": 4,
+      "humans": [
+        {
+          "id": "nanocoder-H1",
+          "secondary": false,
+          "inRegistry": true,
+          "caught": false,
+          "proven": false,
+          "matchedBy": []
+        },
+        {
+          "id": "nanocoder-H2",
+          "secondary": true,
+          "inRegistry": false,
+          "caught": false,
+          "proven": false,
+          "matchedBy": []
+        }
+      ],
+      "byLabel": {
+        "human": 0,
+        "breaks": 0,
+        "stale": 4,
+        "keep": 0,
+        "wrong": 0
+      },
+      "harmfulEdits": 0,
+      "unlabeled": [],
+      "labelHits": [
+        1,
+        0,
+        0,
+        1,
+        2
+      ],
+      "meta": {
+        "id": "nanocoder",
+        "filesScanned": 2061,
+        "seconds": 8.261132845999994,
+        "verdicts": {
+          "not-probeable": 1,
+          "text-only": 1,
+          "fail-pass": 2
+        }
+      }
+    },
+    {
+      "id": "ragflow",
+      "findings": 257,
+      "humans": [
+        {
+          "id": "ragflow-H1",
+          "secondary": false,
+          "inRegistry": false,
+          "caught": false,
+          "proven": false,
+          "matchedBy": []
+        },
+        {
+          "id": "ragflow-H2",
+          "secondary": false,
+          "inRegistry": true,
+          "caught": true,
+          "proven": true,
+          "matchedBy": [
+            "conf/llm_factories.json:3138 OAI-2027-02-26-TRANSCRIBE",
+            "conf/llm_factories.json:7199 OAI-2027-02-26-TRANSCRIBE",
+            "conf/llm_factories.json:7510 OAI-2027-02-26-TRANSCRIBE",
+            "conf/llm_factories.json:8564 OAI-2027-02-26-TRANSCRIBE"
+          ]
+        },
+        {
+          "id": "ragflow-H3",
+          "secondary": false,
+          "inRegistry": true,
+          "caught": false,
+          "proven": false,
+          "matchedBy": []
+        }
+      ],
+      "byLabel": {
+        "human": 4,
+        "breaks": 3,
+        "stale": 246,
+        "keep": 0,
+        "wrong": 4
+      },
+      "harmfulEdits": 0,
+      "unlabeled": [],
+      "labelHits": [
+        243,
+        0,
+        0,
+        2,
+        2,
+        1,
+        0,
+        0,
+        2,
+        3
+      ],
+      "meta": {
+        "id": "ragflow",
+        "filesScanned": 6728,
+        "seconds": 43.94304229899999,
+        "verdicts": {
+          "fail-pass": 200,
+          "unpatched": 46,
+          "passes-without-fix": 11
+        }
+      }
+    },
+    {
+      "id": "sheprd",
+      "findings": 62,
+      "humans": [
+        {
+          "id": "sheprd-H1",
+          "secondary": false,
+          "inRegistry": true,
+          "caught": true,
+          "proven": true,
+          "matchedBy": [
+            "crates/sheprd-remote-control/src/control/voice.rs:269 OAI-2027-02-26-TRANSCRIBE",
+            "crates/sheprd-remote-control/src/control/voice.rs:275 OAI-2027-02-26-TRANSCRIBE",
+            "crates/sheprd-remote-control/src/control/voice.rs:282 OAI-2027-02-26-TRANSCRIBE",
+            "crates/sheprd-remote-control/src/control/voice.rs:282 OAI-2027-02-26-TRANSCRIBE",
+            "crates/sheprd-remote-control/src/control/voice.rs:282 OAI-2027-02-26-TRANSCRIBE",
+            "crates/sheprd-remote-control/src/control/voice.rs:288 OAI-2027-02-26-TRANSCRIBE",
+            "ios/SheprdRemoteCore/Sources/SheprdVoice/Transcription.swift:26 OAI-2027-02-26-TRANSCRIBE",
+            "ios/SheprdRemoteCore/Sources/SheprdVoice/Transcription.swift:26 OAI-2027-02-26-TRANSCRIBE",
+            "ios/SheprdRemoteCore/Sources/SheprdVoice/Transcription.swift:26 OAI-2027-02-26-TRANSCRIBE",
+            "ios/SheprdRemoteCore/Sources/SheprdVoice/Transcription.swift:32 OAI-2027-02-26-TRANSCRIBE"
+          ]
+        },
+        {
+          "id": "sheprd-H2",
+          "secondary": false,
+          "inRegistry": true,
+          "caught": true,
+          "proven": false,
+          "matchedBy": [
+            "crates/sheprd-gpui/src/voice/transcribe.rs:247 OAI-TRANSCRIBE-LANGUAGES",
+            "ios/SheprdRemoteCore/Sources/SheprdVoice/Transcription.swift:126 OAI-TRANSCRIBE-LANGUAGES"
+          ]
+        }
+      ],
+      "byLabel": {
+        "human": 12,
+        "breaks": 3,
+        "stale": 46,
+        "keep": 0,
+        "wrong": 1
+      },
+      "harmfulEdits": 0,
+      "unlabeled": [],
+      "labelHits": [
+        6,
+        0,
+        1,
+        1,
+        3,
+        1,
+        1,
+        33,
+        3,
+        1
+      ],
+      "meta": {
+        "id": "sheprd",
+        "filesScanned": 11189,
+        "seconds": 37.55857056300002,
+        "verdicts": {
+          "text-only": 6,
+          "fail-pass": 39,
+          "unpatched": 13,
+          "passes-without-fix": 4
+        }
+      }
+    }
+  ]
+}

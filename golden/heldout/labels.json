@@ -1,0 +1,59 @@
+{
+  "about": "Hand labels for every tool finding on the held-out bases that is not a human match. Labeled 2026-12-19 after the 0.2.0 tuning; no detector change was made after these labels were written. Label meanings are in src/golden/score.ts.",
+  "repos": {
+    "agent-samples": [
+      { "file": "\\.env\\.example$", "label": "stale", "why": "example env file; users copy it, but the code reads the value at runtime" },
+      { "file": "^a2a-agent/agent\\.py$", "label": "breaks", "why": "DEFAULT_MODEL is used when OPENAI_MODEL is unset; the PR left this sample on gpt-4o-mini" },
+      { "file": "^crewai-agent/agent/crew\\.py$", "label": "breaks", "why": "llm= on both CrewAI agents; every run calls gpt-4o-mini" },
+      { "file": "^customer-support-agent/agent/agent\\.py$", "label": "breaks", "why": "ChatOpenAI(model=\"gpt-4o\") is the agent's only model" },
+      { "file": "^dotnet-agent/Agent\\.cs$", "label": "breaks", "why": "fallback when OPENAI_MODEL is unset" },
+      { "file": "^hotel-booking-agent/agent/config\\.py$", "label": "breaks", "why": "pydantic settings default for openai_model" },
+      { "file": "^insurance-support-agent/agent/config\\.py$", "label": "breaks", "why": "_env default for OPENAI_MODEL" },
+      { "file": "^manual-instrumentation-agent/agent\\.py$", "label": "breaks", "why": "CHAT_MODEL goes into every chat.completions call in the file" }
+    ],
+    "vibe-cooking": [
+      { "file": "^lib/ai/transcribe-audio\\.ts$", "rule": "OAI-TRANSCRIBE-LANGUAGES", "label": "stale", "why": "providerOptions.openai.language: the reference says gpt-transcribe takes languages[]; no error is documented for language alone, so the hint is likely dropped, not rejected. Still there on the PR head." }
+    ],
+    "voice-gateway": [
+      { "file": "^src/main\\.rs$", "rule": "TRANSLATIONS", "label": "keep", "why": "the gateway's own ingress route; it serves /v1/audio/translations to its clients" },
+      { "file": "^src/main\\.rs$", "line": 404, "label": "keep", "why": "entry(\"whisper-1\", \"voice-gateway\", ...) is the gateway's own generic STT alias that clients send; swapping it breaks them" },
+      { "file": "^src/main\\.rs$", "rule": "TRANSCRIBE$|REALTIME$", "line": 407, "label": "stale", "why": "catalog entry of an upstream OpenAI model" },
+      { "file": "^src/main\\.rs$", "line": 408, "label": "stale", "why": "catalog entry of an upstream OpenAI model" },
+      { "file": "^src/main\\.rs$", "line": 410, "label": "stale", "why": "catalog entry of an upstream OpenAI model" },
+      { "file": "^src/main\\.rs$", "line": 522, "label": "keep", "why": "parses the language field clients send to the gateway (inbound)" },
+      { "file": "^src/main\\.rs$", "rule": "RESPONSE-FORMAT", "label": "keep", "why": "handles verbose_json requested by the gateway's own clients (inbound)" },
+      { "file": "^src/main\\.rs$", "line": 627, "label": "keep", "why": "OPENAI_VOICES recognises voice names clients send, to map them to MiniMax; swapping drops recognition of nova/fable/onyx" },
+      { "file": "^src/main\\.rs$", "line": 718, "label": "breaks", "why": "openai_stt_model default sent upstream; gpt-4o-mini-transcribe shuts down 2027-02-26. The PR changed the TTS default and left this one" },
+      { "file": "^src/main\\.rs$", "line": 918, "label": "keep", "why": "test of the inbound voice normaliser; nova must stay recognised" },
+      { "file": "^src/main\\.rs$", "line": 1899, "label": "stale", "why": "test pins the old STT default" },
+      { "file": "^src/main\\.rs$", "line": 2853, "label": "stale", "why": "test fixture config" },
+      { "file": "^src/main\\.rs$", "line": 3016, "label": "stale", "why": "test fixture model list" },
+      { "file": "^src/openai_upstream\\.rs$", "line": 10, "label": "keep", "why": "OPENAI_PREBUILT_VOICES is a membership list also used for OpenAI-compatible upstreams that keep these voices; a swap would drop nova and duplicate marin" },
+      { "file": "^src/openai_upstream\\.rs$", "rule": "LANGUAGES", "label": "stale", "why": "sends language upstream; gpt-transcribe documents languages[] instead, no error documented" },
+      { "file": "^src/openai_upstream\\.rs$", "rule": "RESPONSE-FORMAT", "label": "breaks", "why": "sends response_format=verbose_json upstream when a client asks for it; only whisper-1 returns it, and whisper-1 shuts down 2027-02-26" },
+      { "file": "^src/openai_upstream\\.rs$", "line": 359, "label": "keep", "why": "test of the voice resolver over the membership list above" },
+      { "file": "^src/openai_upstream\\.rs$", "line": 360, "label": "keep", "why": "test of the voice resolver over the membership list above" },
+      { "file": "^src/openai_upstream\\.rs$", "rule": "TTS$", "label": "keep", "why": "cost test keyed by old model ids; the price table still has to price them" },
+      { "file": "^src/openai_upstream\\.rs$", "line": 395, "label": "keep", "why": "cost test keyed by model id; swapping changes which price row is read" },
+      { "file": "^src/realtime\\.rs$", "rule": "TRANSCRIBE$", "label": "breaks", "why": "realtime config default STT model sent upstream" },
+      { "file": "^src/router_engine\\.rs$", "rule": "TRANSCRIBE$", "label": "keep", "why": "is_generic_or_group_model: tts-1/whisper-1 are the generic aliases clients send; swapping breaks routing for them" },
+      { "file": "^src/store\\.rs$", "line": 3014, "label": "keep", "why": "voice description table; a swap creates a duplicate match arm" },
+      { "file": "^src/store\\.rs$", "line": 3016, "label": "keep", "why": "voice description table; a swap creates a duplicate match arm" },
+      { "file": "^src/store\\.rs$", "line": 3017, "label": "keep", "why": "voice description table; a swap creates a duplicate match arm" },
+      { "file": "^src/store\\.rs$", "line": 3125, "label": "stale", "why": "seeded model catalog row" },
+      { "file": "^src/store\\.rs$", "line": 3126, "label": "stale", "why": "seeded model catalog row" },
+      { "file": "^src/store\\.rs$", "line": 3128, "label": "stale", "why": "seeded model catalog row" },
+      { "file": "^src/store\\.rs$", "line": 4134, "label": "breaks", "why": "stored config default STT model sent upstream" },
+      { "file": "^src/store\\.rs$", "line": 4528, "label": "stale", "why": "test fixture config" },
+      { "file": "^src/store\\.rs$", "line": 4529, "label": "stale", "why": "test fixture config" },
+      { "file": "^src/store\\.rs$", "line": 4557, "label": "stale", "why": "test assertion on fixture" },
+      { "file": "^src/store\\.rs$", "line": 4558, "label": "stale", "why": "test assertion on fixture" },
+      { "file": "^src/store\\.rs$", "line": 4607, "label": "stale", "why": "test fixture config" },
+      { "file": "^web/src/components/dashboard/provider-sandbox\\.tsx$", "label": "stale", "why": "sandbox model picker options" },
+      { "file": "^web/src/components/dashboard/types\\.ts$", "rule": "VOICE", "label": "stale", "why": "UI voice picker offers nova" },
+      { "file": "^web/src/components/dashboard/views/gateway-view\\.tsx$", "label": "keep", "why": "curl example aimed at the gateway itself, using its generic aliases" },
+      { "file": "^web/src/components/dashboard/views/routing-view\\.tsx$", "label": "keep", "why": "UI copy explaining which generic aliases clients send" }
+    ]
+  },
+  "misses": {}
+}

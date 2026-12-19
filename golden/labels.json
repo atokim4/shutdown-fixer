@@ -1,0 +1,442 @@
+{
+ "about": "Hand labels for every tool finding on the golden set that is not a human match. First matching entry wins. See src/golden/score.ts for the label definitions.",
+ "repos": {
+  "openworker": [
+   {
+    "file": "^coworker/headless/prices\\.yaml$",
+    "label": "keep",
+    "why": "price table keyed by model id; past runs on the old model still need a price"
+   },
+   {
+    "file": "^coworker/providers/anthropic_provider\\.py$",
+    "label": "keep",
+    "why": "_BUDGET_THINKING_PREFIXES lists the older models that take budget thinking; swapping in a Claude 5 id would send budget_tokens to it and get a 400"
+   },
+   {
+    "file": "^coworker/providers/capabilities\\.py$",
+    "label": "keep",
+    "why": "startswith() prefix tuple that classifies model families; not a request"
+   },
+   {
+    "file": "^coworker/providers/effort\\.py$",
+    "label": "keep",
+    "why": "per-model effort table; the old entry must stay for users still on it until the date"
+   },
+   {
+    "file": "^coworker/providers/model_controls\\.json$",
+    "label": "keep",
+    "why": "glob that matches the old family in a controls table"
+   },
+   {
+    "file": "^coworker/providers/live_models\\.py$",
+    "label": "keep",
+    "why": "regex comment and docstring about id normalisation"
+   },
+   {
+    "file": "^coworker/server/manager\\.py$",
+    "rule": "OAI-2027-01-14-GPT4O",
+    "label": "stale",
+    "why": "docstring example of a model id"
+   },
+   {
+    "file": "^harness/console/public/index\\.html$",
+    "label": "wrong",
+    "why": "'o3' is a CSS class name (orbit o3)"
+   },
+   {
+    "file": "^tests/test_anthropic_provider\\.py$",
+    "label": "wrong",
+    "why": "tests call the provider with model='m' and assert parameter filtering; no Claude 5 request"
+   }
+  ],
+  "openmaic": [
+   {
+    "file": "^eval/outline-language/runner\\.ts$",
+    "label": "stale",
+    "why": "example model in an error message"
+   },
+   {
+    "file": "^lib/ai/model-metadata\\.ts$",
+    "label": "stale",
+    "why": "metadata for a catalog entry of a model that is already retired"
+   },
+   {
+    "file": "^lib/ai/providers\\.ts$",
+    "label": "stale",
+    "why": "catalog entry users can pick"
+   },
+   {
+    "file": "^lib/audio/asr-providers\\.ts$",
+    "rule": "OAI-TRANSCRIBE-LANGUAGES",
+    "label": "breaks",
+    "why": "forwards `language` to /audio/transcriptions; gpt-transcribe wants `languages`"
+   },
+   {
+    "file": "^lib/audio/asr-providers\\.ts$",
+    "line": 439,
+    "label": "keep",
+    "why": "includes() list that routes official OpenAI ASR models to the JSON adapter; swapping drops whisper-1 users into the wrong branch"
+   },
+   {
+    "file": "^lib/audio/constants\\.ts$",
+    "line": 219,
+    "label": "breaks",
+    "why": "fallbackModelId of the OpenAI TTS provider"
+   },
+   {
+    "file": "^lib/audio/constants\\.ts$",
+    "rule": "OAI-REALTIME-LEGACY-VOICE",
+    "label": "stale",
+    "why": "voice list of the TTS provider; only invalid once speech moves to Realtime"
+   },
+   {
+    "file": "^lib/audio/constants\\.ts$",
+    "rule": "OAI-TRANSCRIBE-LANGUAGES",
+    "label": "wrong",
+    "why": "`language` is a voice attribute in a voice catalog, not a request field"
+   },
+   {
+    "file": "^lib/audio/constants\\.ts$",
+    "line": 1417,
+    "label": "breaks",
+    "why": "defaultModelId of the OpenAI ASR provider"
+   },
+   {
+    "file": "^lib/audio/constants\\.ts$",
+    "rule": "OAI-2027-02-26-TRANSCRIBE",
+    "label": "stale",
+    "why": "ASR model list entry users can pick"
+   },
+   {
+    "file": "^lib/i18n/locales/",
+    "label": "stale",
+    "why": "UI copy (label or placeholder) naming the old model"
+   },
+   {
+    "file": "^lib/legacy-browser-import/model-settings\\.ts$",
+    "label": "keep",
+    "why": "legacy settings migration matches the old saved id on purpose"
+   },
+   {
+    "file": "^lib/media/adapters/openai-image-adapter\\.ts$",
+    "label": "breaks",
+    "why": "DEFAULT_MODEL of the OpenAI image adapter"
+   },
+   {
+    "file": "^lib/media/image-providers\\.ts$",
+    "label": "stale",
+    "why": "image model catalog entry"
+   },
+   {
+    "file": "^lib/web-search/claude\\.ts$",
+    "label": "keep",
+    "why": "comment explaining how dated ids are parsed"
+   }
+  ],
+  "nanocoder": [
+   {
+    "file": "^docs/",
+    "label": "stale",
+    "why": "docs example"
+   },
+   {
+    "file": "^source/ai-sdk-client/ai-sdk-client\\.ts$",
+    "label": "keep",
+    "why": "includes('gpt-5') family check; swapping breaks the check for gpt-5.x"
+   },
+   {
+    "file": "\\.spec\\.ts$",
+    "rule": "ANT-SAMPLING-400",
+    "label": "wrong",
+    "why": "top_k/temperature for llama-cpp/openrouter test providers, not a Claude request"
+   },
+   {
+    "file": "^source/commands/help-utils\\.ts$",
+    "label": "stale",
+    "why": "help text example"
+   },
+   {
+    "file": "^source/test-utils/isolated-models-cache\\.ts$",
+    "label": "stale",
+    "why": "test fixture model cache"
+   }
+  ],
+  "deepeval": [
+   {
+    "file": "^\\.scripts/changelog/(generate|release_notes)\\.py$",
+    "label": "breaks",
+    "why": "default --ai-model of a maintainer script that calls the API"
+   },
+   {
+    "file": "^[bc]\\.py$",
+    "label": "breaks",
+    "why": "scripts added by the PR itself; they call the new Realtime default with onyx, whisper-1 and gpt-4o-mini"
+   },
+   {
+    "file": "^deepeval/cli/providers/llms/",
+    "label": "stale",
+    "why": "CLI help text example"
+   },
+   {
+    "file": "^deepeval/cli/red_team/model_callback\\.py$",
+    "label": "breaks",
+    "why": "passes a user temperature to AnthropicModel, which forwards it to Claude 5 and gets a 400"
+   },
+   {
+    "file": "^deepeval/red_team/red_teamer/utils\\.py$",
+    "label": "stale",
+    "why": "example in an error message"
+   },
+   {
+    "file": "^deepeval/(red_team|optimizer|cli/red_team/run\\.py|models/system_one/constants\\.py)",
+    "label": "breaks",
+    "why": "default judge/simulator/evaluation model of a public API"
+   },
+   {
+    "file": "^deepeval/config/settings\\.py$",
+    "label": "stale",
+    "why": "settings description example"
+   },
+   {
+    "file": "/transcription_accuracy\\.py$",
+    "label": "keep",
+    "why": "startswith('gpt-4o') family check"
+   },
+   {
+    "file": "^deepeval/models/gateway/gateway\\.py$",
+    "label": "stale",
+    "why": "docstring example"
+   },
+   {
+    "file": "^typescript/src/models/providers/anthropic-model\\.ts$",
+    "label": "breaks",
+    "why": "temperature is dropped only for thinking requests; otherwise a configured temperature goes to the Claude 5 default and gets a 400"
+   },
+   {
+    "file": "^deepeval/models/llms/anthropic_model\\.py$",
+    "label": "breaks",
+    "why": "a configured temperature (argument or TEMPERATURE setting) is sent to the Claude 5 default and gets a 400"
+   },
+   {
+    "file": "^deepeval/models/llms/constants\\.py$",
+    "label": "keep",
+    "why": "model capability/price table keyed by id; swapping a key would give the new model the old entry"
+   },
+   {
+    "file": "^typescript/src/models/registry/models\\.json$",
+    "label": "keep",
+    "why": "model capability/price registry keyed by id"
+   },
+   {
+    "file": "^deepeval/models/llms/litellm_model\\.py$",
+    "label": "wrong",
+    "why": "generic LiteLLM path for every provider, not a Claude request"
+   },
+   {
+    "file": "^deepeval/models/llms/openai_model\\.py$",
+    "label": "stale",
+    "why": "suggestion text in an error message"
+   },
+   {
+    "file": "^deepeval/models/stt/openai/openai\\.py$",
+    "line": 20,
+    "label": "breaks",
+    "why": "DEFAULT_STT_MODEL"
+   },
+   {
+    "file": "^deepeval/models/stt/openai/openai\\.py$",
+    "rule": "OAI-2027-02-26-TRANSCRIBE",
+    "label": "keep",
+    "why": "per-model price table"
+   },
+   {
+    "file": "^deepeval/models/stt/openai/openai\\.py$",
+    "rule": "OAI-TRANSCRIBE-LANGUAGES",
+    "label": "breaks",
+    "why": "`language` is forwarded to the transcription call; gpt-transcribe wants `languages`"
+   },
+   {
+    "file": "^deepeval/models/tts/openai/openai\\.py$",
+    "rule": "OAI-2027-01-20-REALTIME",
+    "label": "keep",
+    "why": "model-name prefix used to pick the Realtime path"
+   },
+   {
+    "file": "^deepeval/models/tts/openai/openai\\.py$",
+    "match": "^(tts-1|tts-1-hd|gpt-4o-mini-tts)$",
+    "label": "keep",
+    "why": "per-model price table"
+   },
+   {
+    "file": "^deepeval/models/tts/openai/openai\\.py$",
+    "label": "stale",
+    "why": "legacy /audio/speech path kept for non-Realtime models; no longer the default"
+   },
+   {
+    "file": "^deepeval/models/utils\\.py$",
+    "rule": "OAI-2027-01-14-GPT4O",
+    "label": "stale",
+    "why": "docstring example"
+   },
+   {
+    "file": "^deepeval/(models/utils|tracing/utils)\\.py$",
+    "label": "keep",
+    "why": "model-prefix to provider map; o3 still names a family"
+   },
+   {
+    "file": "^deepeval/voice/config\\.py$",
+    "label": "stale",
+    "why": "docstring example"
+   },
+   {
+    "file": "^docs/content/changelog/",
+    "label": "keep",
+    "why": "historical changelog entry"
+   },
+   {
+    "file": "^docs/media/charts/",
+    "label": "keep",
+    "why": "alt text of a published benchmark chart about that model"
+   },
+   {
+    "file": "^docs/",
+    "label": "stale",
+    "why": "docs example"
+   },
+   {
+    "file": "^(examples|typescript/examples|skills)/",
+    "label": "stale",
+    "why": "example or template code"
+   },
+   {
+    "file": "^setup-wizard/src/judge\\.ts$",
+    "label": "stale",
+    "why": "input placeholder"
+   },
+   {
+    "file": "^typescript/src/(cli/providers|config/schema)\\.ts$",
+    "label": "stale",
+    "why": "help text example"
+   }
+  ],
+  "ragflow": [
+   {
+    "file": "^conf/",
+    "label": "stale",
+    "why": "model catalog entry users can pick"
+   },
+   {
+    "file": "_test\\.go$",
+    "rule": "ANT-SAMPLING-400",
+    "label": "wrong",
+    "why": "test assertion message or fixture field, not a Claude request"
+   },
+   {
+    "file": "^internal/agent/component/llm\\.go$",
+    "label": "wrong",
+    "why": "parameter descriptions in a tool schema"
+   },
+   {
+    "file": "^internal/entity/models/anthropic\\.go$",
+    "label": "wrong",
+    "why": "the config is already passed through withClaudeSamplingPolicy before this point"
+   },
+   {
+    "file": "^internal/harness/core/profile/providers/providers\\.go$",
+    "rule": "ANT-SAMPLING-400",
+    "label": "breaks",
+    "why": "harness Anthropic provider sends cfg temperature without the Claude sampling policy the PR added elsewhere"
+   },
+   {
+    "file": "^internal/harness/core/profile/providers/providers\\.go$",
+    "label": "breaks",
+    "why": "DefaultModel of the OpenAI harness profile"
+   },
+   {
+    "file": "^internal/entity/models/claude_sampling\\.go$",
+    "label": "keep",
+    "why": "comment documenting id parsing"
+   },
+   {
+    "file": "^internal/entity/models/model_type_infer\\.go$",
+    "label": "keep",
+    "why": "strings.Contains family check"
+   },
+   {
+    "file": "^internal/entity/models/openai\\.go$",
+    "rule": "OAI-TRANSCRIBE-RESPONSE-FORMAT",
+    "label": "wrong",
+    "why": "response decoder switch, not a request field"
+   },
+   {
+    "file": "^web/src/.*\\.fixture\\.json$",
+    "label": "stale",
+    "why": "test fixture"
+   }
+  ],
+  "sheprd": [
+   {
+    "file": "BotAccess\\.(kt|swift)$|^crates/sheprd-remote-control/src/bots\\.rs$",
+    "label": "stale",
+    "why": "placeholder hint text"
+   },
+   {
+    "file": "^crates/sheprd-(traces|usage)/",
+    "label": "keep",
+    "why": "usage, pricing and cost-report code (or its tests) reading historical records; the old ids must stay"
+   },
+   {
+    "file": "^crates/sheprd-control-protocol/src/protocol/share\\.rs$",
+    "label": "stale",
+    "why": "test sample value"
+   },
+   {
+    "file": "^crates/sheprd-gpui/src/voice\\.rs$",
+    "rule": "OAI-2027-01-06-TTS",
+    "label": "breaks",
+    "why": "hard-coded model in the /audio/speech request"
+   },
+   {
+    "file": "^crates/sheprd-gpui/src/voice\\.rs$|^ios/SheprdRemote/Voice/SpeechAccount\\.swift$",
+    "rule": "OAI-REALTIME-LEGACY-VOICE",
+    "label": "stale",
+    "why": "voice list for the speech endpoint; only invalid once speech moves to Realtime"
+   },
+   {
+    "file": "^ios/SheprdRemote/Voice/SpeechAccount\\.swift$",
+    "rule": "OAI-2027-01-06-TTS",
+    "label": "breaks",
+    "why": "hard-coded model in the /audio/speech request"
+   },
+   {
+    "file": "^crates/sheprd-remote-control/src/control/voice\\.rs$",
+    "rule": "OAI-2027-01-06-TTS",
+    "label": "wrong",
+    "why": "CUSTOM_MODEL default for third-party OpenAI-compatible servers, which keep their own tts-1 alias"
+   },
+   {
+    "file": "tests?\\.rs$|_tests\\.rs$",
+    "label": "stale",
+    "why": "test fixture"
+   },
+   {
+    "file": "^ios/SheprdRemoteCore/Sources/SheprdRemoteCore/Demo/",
+    "label": "stale",
+    "why": "demo data"
+   },
+   {
+    "file": "^scripts/screencast/tts\\.py$",
+    "label": "breaks",
+    "why": "default model of a script that calls /audio/speech"
+   }
+  ]
+ },
+ "misses": {
+  "openmaic-H1": "Error mapping (404 model_not_found -> retryable 500). No id or parameter to match, so the scanner has nothing to flag; only a model reading the error path could.",
+  "deepeval-H1": "The voice reaches session.update through a variable in openai.py, and the persona docs that tell users to pass onyx are flagged only at --min low (docs findings sit under the default threshold). The same bug was flagged at the default threshold in the two scripts the PR added (b.py, c.py), which call the new default with onyx.",
+  "nanocoder-H1": "voiceName comes from user settings and is passed through a variable; the detector only sees literal voices.",
+  "nanocoder-H2": "URL building (wss://.../realtime without /v1). Outside the registry.",
+  "ragflow-H1": "Multipart encoding of an array. Outside the registry.",
+  "ragflow-H3": "openai.go copies every key of the caller's params map into the multipart form (writeOpenAIMultipartField at line 600), so the word `language` never appears in the request code."
+ }
+}

@@ -1,0 +1,240 @@
+{
+  "version": "0.2.0",
+  "generatedOn": "2026-12-19",
+  "asOf": "2027-03-01",
+  "totals": {
+    "primary": 5,
+    "primaryCaught": 4,
+    "primaryInRegistry": 4,
+    "primaryInRegistryCaught": 4,
+    "proven": 2,
+    "findings": 92,
+    "byLabel": {
+      "human": 27,
+      "breaks": 12,
+      "stale": 23,
+      "keep": 30,
+      "wrong": 0
+    },
+    "harmfulEdits": 19,
+    "unlabeled": 0,
+    "precision": 0.6739130434782609,
+    "actionable": 0.42391304347826086
+  },
+  "repos": [
+    {
+      "id": "agent-samples",
+      "findings": 11,
+      "humans": [
+        {
+          "id": "agent-samples-H1",
+          "secondary": false,
+          "inRegistry": true,
+          "caught": true,
+          "proven": true,
+          "matchedBy": [
+            "it-helpdesk-agent/agent.py:29 OAI-2027-01-14-GPT4O"
+          ]
+        }
+      ],
+      "byLabel": {
+        "human": 1,
+        "breaks": 8,
+        "stale": 2,
+        "keep": 0,
+        "wrong": 0
+      },
+      "harmfulEdits": 0,
+      "unlabeled": [],
+      "labelHits": [
+        2,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "meta": {
+        "id": "agent-samples",
+        "filesScanned": 182,
+        "seconds": 0.731979576,
+        "verdicts": {
+          "fail-pass": 11
+        }
+      }
+    },
+    {
+      "id": "vibe-cooking",
+      "findings": 2,
+      "humans": [
+        {
+          "id": "vibe-cooking-H1",
+          "secondary": false,
+          "inRegistry": true,
+          "caught": true,
+          "proven": true,
+          "matchedBy": [
+            "lib/ai/transcribe-audio.ts:17 OAI-2027-02-26-TRANSCRIBE"
+          ]
+        },
+        {
+          "id": "vibe-cooking-H2",
+          "secondary": false,
+          "inRegistry": false,
+          "caught": false,
+          "proven": false,
+          "matchedBy": []
+        }
+      ],
+      "byLabel": {
+        "human": 1,
+        "breaks": 0,
+        "stale": 1,
+        "keep": 0,
+        "wrong": 0
+      },
+      "harmfulEdits": 0,
+      "unlabeled": [],
+      "labelHits": [
+        1
+      ],
+      "meta": {
+        "id": "vibe-cooking",
+        "filesScanned": 174,
+        "seconds": 0.3775183640000003,
+        "verdicts": {
+          "fail-pass": 1,
+          "unpatched": 1
+        }
+      }
+    },
+    {
+      "id": "voice-gateway",
+      "findings": 79,
+      "humans": [
+        {
+          "id": "voice-gateway-H1",
+          "secondary": false,
+          "inRegistry": true,
+          "caught": true,
+          "proven": false,
+          "matchedBy": [
+            "src/canonical.rs:52 OAI-2027-01-06-TTS",
+            "src/main.rs:116 OAI-2027-01-06-TTS",
+            "src/main.rs:402 OAI-2027-01-06-TTS",
+            "src/main.rs:403 OAI-2027-01-06-TTS",
+            "src/main.rs:405 OAI-2027-01-06-TTS",
+            "src/main.rs:717 OAI-2027-01-06-TTS",
+            "src/main.rs:984 OAI-2027-01-06-TTS",
+            "src/main.rs:2764 OAI-2027-01-06-TTS",
+            "src/main.rs:2852 OAI-2027-01-06-TTS",
+            "src/main.rs:2977 OAI-2027-01-06-TTS",
+            "src/main.rs:2981 OAI-2027-01-06-TTS",
+            "src/realtime.rs:647 OAI-2027-01-06-TTS",
+            "src/store.rs:3122 OAI-2027-01-06-TTS",
+            "src/store.rs:3123 OAI-2027-01-06-TTS",
+            "src/store.rs:4133 OAI-2027-01-06-TTS",
+            "src/store.rs:4249 OAI-2027-01-06-TTS",
+            "src/store.rs:4527 OAI-2027-01-06-TTS",
+            "src/store.rs:4556 OAI-2027-01-06-TTS",
+            "src/store.rs:4606 OAI-2027-01-06-TTS",
+            "src/store.rs:4626 OAI-2027-01-06-TTS"
+          ]
+        },
+        {
+          "id": "voice-gateway-H2",
+          "secondary": false,
+          "inRegistry": true,
+          "caught": true,
+          "proven": false,
+          "matchedBy": [
+            "src/router_engine.rs:86 OAI-2027-01-06-TTS"
+          ]
+        },
+        {
+          "id": "voice-gateway-H3",
+          "secondary": true,
+          "inRegistry": true,
+          "caught": true,
+          "proven": false,
+          "matchedBy": [
+            "web/src/components/dashboard/provider-sandbox.tsx:108 OAI-2027-01-06-TTS",
+            "web/src/components/dashboard/provider-sandbox.tsx:115 OAI-2027-01-06-TTS",
+            "web/src/components/dashboard/types.ts:104 OAI-2027-01-06-TTS",
+            "web/src/components/dashboard/types.ts:143 OAI-2027-01-06-TTS"
+          ]
+        },
+        {
+          "id": "voice-gateway-H4",
+          "secondary": true,
+          "inRegistry": true,
+          "caught": false,
+          "proven": false,
+          "matchedBy": []
+        }
+      ],
+      "byLabel": {
+        "human": 25,
+        "breaks": 4,
+        "stale": 20,
+        "keep": 30,
+        "wrong": 0
+      },
+      "harmfulEdits": 19,
+      "unlabeled": [],
+      "labelHits": [
+        2,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        3,
+        1,
+        1,
+        1,
+        1,
+        1,
+        3,
+        2,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        3,
+        1,
+        2,
+        4
+      ],
+      "meta": {
+        "id": "voice-gateway",
+        "filesScanned": 146,
+        "seconds": 1.357129135,
+        "verdicts": {
+          "unpatched": 31,
+          "fail-pass": 37,
+          "passes-without-fix": 7,
+          "text-only": 4
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "comment": "Engines reused as libraries. scripts/engines.mjs clones each repo at the pinned commit into engines/<name>.",
+  "engines": {
+    "llm-migration-studio": {
+      "repo": "https://github.com/atokim4/llm-migration-studio.git",
+      "commit": "673cb2dbf32bc13ddc7aa22f21cef74c25ddb604",
+      "uses": ["src/scanner", "src/contracts", "src/codemod/unified-diff.ts"]
+    },
+    "sf-auth-cutover": {
+      "repo": "https://github.com/atokim4/sf-auth-cutover.git",
+      "commit": "b3585039719274bc6b6fa3152a34936a6cb86908",
+      "uses": ["src/detector", "src/fix", "src/stub"]
+    },
+    "shopify-token-codemod": {
+      "repo": "https://github.com/atokim4/shopify-token-codemod.git",
+      "commit": "12cb511e2aa96a53c5fc4e0fa5acbce83c1d6a00",
+      "uses": ["packages/codemod/src"]
+    },
+    "speech-bridge": {
+      "repo": "https://github.com/atokim4/speech-bridge.git",
+      "commit": "f9bcb762d32ecedf7e1ec5f107271bc9835d403e",
+      "uses": ["src/voices.ts"]
+    }
+  }
+}

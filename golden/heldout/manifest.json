@@ -1,0 +1,116 @@
+{
+  "about": "Held-out check: three public PRs from 2026-12-04..17 that moved code off a model retiring in Jan-Feb 2027. None of them was looked at while the detectors were tuned (tuning stopped at 0.2.0 on the six golden repos). The tool runs on each PR's BASE commit, the code before the author's fix. The human findings are the places the author changed, read from the PR diff; every other tool finding is labeled by hand. A `breaks` label on base in a file the PR did not touch is a live default the PR left behind.",
+  "title": "Held-out set results",
+  "intro": "Each repo is a fresh clone at the base commit of a public retirement PR (the code before the author's fix). Human findings are the call sites the PR author changed, read from the PR diff on 2026-12-19. These repos were not used to tune the detectors.",
+  "checkedOn": "2026-12-19",
+  "repos": [
+    {
+      "id": "agent-samples",
+      "repo": "https://github.com/wso2/agent-manager-samples.git",
+      "pr": 11,
+      "head": "c7d9bf0ca1e84f8ee16ec8802341839c8eadee32",
+      "language": "python",
+      "shutdown": "gpt-4o-mini (2027-01-14)",
+      "findings": [
+        {
+          "id": "agent-samples-H1",
+          "summary": "IT helpdesk sample: MODEL = \"gpt-4o-mini\" is the model every request uses.",
+          "files": [
+            "it-helpdesk-agent/agent.py"
+          ],
+          "rules": [
+            "OAI-2027-01-14-GPT4O"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vibe-cooking",
+      "repo": "https://github.com/overmode/vibe-cooking.git",
+      "pr": 21,
+      "head": "e5131d92d3fc9bf2eaa8e2b6fdb6190776de43d8",
+      "language": "typescript",
+      "shutdown": "gpt-4o-mini-transcribe (2027-02-26)",
+      "findings": [
+        {
+          "id": "vibe-cooking-H1",
+          "summary": "Voice notes are transcribed with gpt-4o-mini-transcribe.",
+          "files": [
+            "lib/ai/transcribe-audio.ts"
+          ],
+          "rules": [
+            "OAI-2027-02-26-TRANSCRIBE"
+          ]
+        },
+        {
+          "id": "vibe-cooking-H2",
+          "summary": "Assistant route and thread titles use gpt-5.4-nano, which shuts down 2027-04-01 (outside the Jan-Feb window the registry covers).",
+          "files": [
+            "app/api/assistant/route.ts",
+            "lib/ai/generate-thread-title.ts"
+          ],
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "voice-gateway",
+      "repo": "https://github.com/hqwuzhaoyi/voice-gateway.git",
+      "pr": 1,
+      "head": "9afcc13924c9af2bda6c503a4eaaa37fcb1e6b28",
+      "language": "rust",
+      "shutdown": "tts-1-hd / gpt-4o-mini-tts (2027-01-06)",
+      "findings": [
+        {
+          "id": "voice-gateway-H1",
+          "summary": "The upstream OpenAI TTS model defaults to gpt-4o-mini-tts (env fallback, config defaults, realtime config).",
+          "files": [
+            "src/main.rs",
+            "src/canonical.rs",
+            "src/realtime.rs",
+            "src/store.rs"
+          ],
+          "rules": [
+            "OAI-2027-01-06-TTS"
+          ]
+        },
+        {
+          "id": "voice-gateway-H2",
+          "summary": "The router sends tts-1-hd and gpt-4o*tts* names to the OpenAI pool; the author removed those branches.",
+          "files": [
+            "src/router_engine.rs",
+            "src/providers/mod.rs"
+          ],
+          "rules": [
+            "OAI-2027-01-06-TTS"
+          ]
+        },
+        {
+          "id": "voice-gateway-H3",
+          "summary": "Dashboard defaults and the sandbox model picker offer gpt-4o-mini-tts and tts-1-hd.",
+          "files": [
+            "web/src/components/dashboard/types.ts",
+            "web/src/components/dashboard/provider-sandbox.tsx"
+          ],
+          "rules": [
+            "OAI-2027-01-06-TTS"
+          ],
+          "secondary": true
+        },
+        {
+          "id": "voice-gateway-H4",
+          "summary": "README tables list gpt-4o-mini-tts as the default.",
+          "files": [
+            "README.md",
+            "docs/readme/README.zh-CN.md"
+          ],
+          "rules": [
+            "OAI-2027-01-06-TTS"
+          ],
+          "secondary": true
+        }
+      ]
+    }
+  ],
+  "baselineNote": "That run was the first time the tool saw these repos. A later column on this table was built after seeing the results, so it no longer counts as held-out."
+}

@@ -1,0 +1,177 @@
+{
+  "about": "Six open-source PRs that patched a 2027 shutdown, each checked by hand (fail-without/pass-with on the authors' own test suites) on 2026-12-18/19 before this tool existed. The tool is re-run on the same PR head commits and scored against these human findings. `rules` lists the registry rules that count as catching the finding; an empty list means the finding is outside what the registry can express (error handling, encoding), so only the agent loop can catch it.",
+  "checkedOn": "2026-12-19",
+  "repos": [
+    {
+      "id": "openworker",
+      "repo": "https://github.com/andrewyng/openworker.git",
+      "pr": 1038,
+      "head": "107cad2978d6b53aaddd6111d58038f597b50453",
+      "language": "python",
+      "shutdown": "claude-opus-4-5 (2027-01-22)",
+      "findings": [
+        {
+          "id": "openworker-H1",
+          "summary": "Vertex/Bedrock build AnthropicProvider with thinking off, so the temperature strip never runs; autotitle's temperature=0.2 on claude-opus-5-5 gets a 400 (SDK 0.125) or a client-side TypeError (SDK 2.23).",
+          "files": [
+            "server/manager.py",
+            "coworker/providers/anthropic_provider.py"
+          ],
+          "rules": [
+            "ANT-SAMPLING-400"
+          ],
+          "proof": "new test fails on head, passes with the 2-file patch; 44 + 118 + 55 existing tests pass"
+        }
+      ]
+    },
+    {
+      "id": "openmaic",
+      "repo": "https://github.com/THU-MAIC/OpenMAIC.git",
+      "pr": 2595,
+      "head": "2c72f4ef3fbe02e1e6f33ec84fd662e1b57b912d",
+      "language": "typescript",
+      "shutdown": "tts-1 / gpt-4o-mini-tts (2027-01-06)",
+      "findings": [
+        {
+          "id": "openmaic-H1",
+          "summary": "A 404 model_not_found from OpenAI TTS is mapped to a retryable 500 GENERATION_FAILED, so each narration segment is tried 6 times against a model that is gone.",
+          "files": [
+            "lib/audio/tts-providers.ts",
+            "lib/audio/provider-error.ts",
+            "app/api/generate/tts/route.ts"
+          ],
+          "rules": [],
+          "proof": "tests/server/model-config/openai-tts-retired-model.test.ts: 500 on head, 400 with patch"
+        }
+      ]
+    },
+    {
+      "id": "deepeval",
+      "repo": "https://github.com/confident-ai/deepeval.git",
+      "pr": 4177,
+      "head": "27ffeb2de85d082086f817f311838e5690527a66",
+      "language": "python",
+      "shutdown": "tts-1 (2027-01-06)",
+      "findings": [
+        {
+          "id": "deepeval-H1",
+          "summary": "The new Realtime default sends voice straight into session.update; fable/nova/onyx are not Realtime voices, and the persona docs tell users to pass onyx.",
+          "files": [
+            "deepeval/models/tts/openai/openai.py",
+            "docs/content/docs/conversation-simulator-voice-personas.mdx"
+          ],
+          "rules": [
+            "OAI-REALTIME-LEGACY-VOICE"
+          ],
+          "proof": "4 tests fail without the patch, 25 pass with it"
+        }
+      ]
+    },
+    {
+      "id": "nanocoder",
+      "repo": "https://github.com/Nano-Collective/nanocoder.git",
+      "pr": 2826,
+      "head": "d4967e5d51d22f9f0c5ce63170cc4b2de9a2c714",
+      "language": "typescript",
+      "shutdown": "tts-1 (2027-01-06)",
+      "findings": [
+        {
+          "id": "nanocoder-H1",
+          "summary": "voiceName fable/nova/onyx is sent as is in session.update on the Realtime path, which ends in HTTP_ERROR and a permanent local fallback.",
+          "files": [
+            "source/services/cloud-audio.ts"
+          ],
+          "rules": [
+            "OAI-REALTIME-LEGACY-VOICE"
+          ],
+          "proof": "new spec test fails without the fix (sends 'nova'), cloud-audio.spec.ts 14/14 with it"
+        },
+        {
+          "id": "nanocoder-H2",
+          "summary": "baseURL https://api.openai.com (documented as supported) becomes wss://api.openai.com/realtime with no /v1. Secondary: STT has the same pre-existing behaviour.",
+          "files": [
+            "source/services/cloud-audio.ts"
+          ],
+          "rules": [],
+          "secondary": true
+        }
+      ]
+    },
+    {
+      "id": "ragflow",
+      "repo": "https://github.com/infiniflow/ragflow.git",
+      "pr": 23828,
+      "head": "46fdec1b48f13aaa5c021373d4a1ce26f45ac76a",
+      "language": "go",
+      "shutdown": "whisper-1 (2027-02-26)",
+      "findings": [
+        {
+          "id": "ragflow-H1",
+          "summary": "writeOpenAIMultipartField flattens a caller-supplied languages array into one field `languages=[en zh]` instead of languages[] parts.",
+          "files": [
+            "internal/entity/models/openai.go"
+          ],
+          "rules": [],
+          "proof": "Go httptest stub: 1 field before, 2 languages[] parts with the fix"
+        },
+        {
+          "id": "ragflow-H2",
+          "summary": "Saved whisper-1 tenant-model rows and defaults are not migrated (raised first by CodeRabbit).",
+          "files": [
+            "conf/llm_factories.json"
+          ],
+          "rules": [
+            "OAI-2027-02-26-TRANSCRIBE"
+          ],
+          "raisedBy": "coderabbit"
+        },
+        {
+          "id": "ragflow-H3",
+          "summary": "`language` is forwarded unchanged; gpt-transcribe wants `languages` (raised first by CodeRabbit).",
+          "files": [
+            "internal/entity/models/openai.go"
+          ],
+          "rules": [
+            "OAI-TRANSCRIBE-LANGUAGES"
+          ],
+          "raisedBy": "coderabbit"
+        }
+      ]
+    },
+    {
+      "id": "sheprd",
+      "repo": "https://github.com/sheprd-labs/sheprd.git",
+      "pr": 2524,
+      "head": "dcd3c623bee5421d39d1551aa763b2075c37dd44",
+      "language": "rust",
+      "shutdown": "whisper-1 / gpt-4o(-mini)-transcribe (2027-02-26)",
+      "findings": [
+        {
+          "id": "sheprd-H1",
+          "summary": "The new OpenAI preset list offers gpt-4o-mini-transcribe, gpt-4o-transcribe and whisper-1: all three shut down 2027-02-26, and gpt-transcribe is missing.",
+          "files": [
+            "crates/sheprd-remote-control/src/control/voice.rs",
+            "crates/sheprd-gpui/src/voice/transcribe.rs",
+            "ios/SheprdRemoteCore/Sources/SheprdVoice/Transcription.swift"
+          ],
+          "rules": [
+            "OAI-2027-02-26-TRANSCRIBE"
+          ],
+          "proof": "remote-control voice tests 11+1F without, 12/12 with PATCH.diff"
+        },
+        {
+          "id": "sheprd-H2",
+          "summary": "The OpenAI multipart builder sends language=<code> when the override is set; gpt-transcribe wants languages.",
+          "files": [
+            "crates/sheprd-gpui/src/voice/transcribe.rs",
+            "ios/SheprdRemoteCore/Sources/SheprdVoice/Transcription.swift"
+          ],
+          "rules": [
+            "OAI-TRANSCRIBE-LANGUAGES"
+          ]
+        }
+      ]
+    }
+  ],
+  "baselineNote": "The registry and detectors were changed after that run, so the \"after\" column is tuned on these six repos; every change was a general rule (no repo names or paths in the detectors). golden/heldout/RESULTS.md scores the same build on three repos that were not used for tuning."
+}
